@@ -30,6 +30,7 @@ bp = Blueprint("scenarios", __name__, url_prefix="/api/scenarios")
 
 MAX_NAME = 120
 MAX_DESC = 2000
+MAX_SOURCE = 300
 
 # Known enum-ish fields with allowed values. Anything not listed here is
 # still validated as a number/string generically; this only covers fields
@@ -149,12 +150,34 @@ def _scenario_row(row, with_inputs=True):
         "description": row["description"],
         "address": row["address"],
         "suburbId": row["suburb_id"],
+        "sourceNotes": row["source_notes"],
+        "clientId": row["client_user_id"],
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
     }
     if with_inputs:
         out["inputs"] = json.loads(row["inputs_json"])
     return out
+
+
+def _client_tag(value):
+    """Validate an optional client tag: None, or the id of one of the
+    current BA's clients. Returns (client_id, error)."""
+    if value is None:
+        return None, None
+    try:
+        cid = int(value)
+    except (TypeError, ValueError):
+        return None, "clientId must be an integer"
+    if not db.db().fetch_one(
+            "SELECT 1 AS ok FROM client_profiles WHERE user_id = ? AND ba_user_id = ?",
+            (cid, g.user["id"])):
+        return None, "clientId must be one of your clients"
+    return cid, None
+
+
+def _source_text(value):
+    return str(value or "").strip()[:MAX_SOURCE]
 
 
 def _owned(sid):
@@ -170,9 +193,9 @@ def _owned(sid):
 @require_auth
 def list_scenarios():
     rows = db.db().fetch_all(
-        "SELECT id, name, description, address, suburb_id, created_at, updated_at, "
-        "inputs_json FROM scenarios WHERE user_id = ? "
-        "ORDER BY updated_at DESC",
+        "SELECT id, name, description, address, suburb_id, source_notes, client_user_id, "
+        "created_at, updated_at, inputs_json FROM scenarios WHERE user_id = ? "
+        "ORDER BY updated_at DESC, id DESC",
         (g.user["id"],),
     )
     out = []
@@ -198,7 +221,7 @@ def portfolio():
     runs in the browser, so the heavy math happens there."""
     rows = db.db().fetch_all(
         "SELECT id, name, address, inputs_json, updated_at FROM scenarios "
-        "WHERE user_id = ? ORDER BY updated_at DESC", (g.user["id"],))
+        "WHERE user_id = ? ORDER BY updated_at DESC, id DESC", (g.user["id"],))
     out = []
     for r in rows:
         try:
@@ -228,6 +251,7 @@ def export_all():
         item = {
             "id": row["id"], "name": row["name"], "address": row["address"],
             "description": row["description"], "createdAt": row["created_at"],
+            "sourceNotes": row["source_notes"], "clientId": row["client_user_id"],
             "inputs": json.loads(row["inputs_json"] or "{}"),
             "comps": [], "rentals": [], "actuals": [],
         }
@@ -275,6 +299,40 @@ def set_status(sid):
         "UPDATE scenarios SET inputs_json = ?, updated_at = datetime('now') "
         "WHERE id = ?", (json.dumps(inputs), sid))
     return jsonify({"ok": True, "data": {"id": sid, "status": status}})
+
+
+@bp.patch("/<int:sid>/source")
+@require_auth
+def set_source(sid):
+    """Private 'where I found this / from whom' note. A column, so it never
+    rides the share snapshot or the client PDF."""
+    row = _owned(sid)
+    if not row:
+        return jsonify({"ok": False, "error": "scenario not found"}), 404
+    source = _source_text((request.get_json(silent=True) or {}).get("sourceNotes"))
+    db.db().execute(
+        "UPDATE scenarios SET source_notes = ?, updated_at = datetime('now') WHERE id = ?",
+        (source, sid))
+    return jsonify({"ok": True, "data": {"id": sid, "sourceNotes": source}})
+
+
+@bp.patch("/<int:sid>/client")
+@require_auth
+def set_client(sid):
+    """Tag which client this property is being evaluated for; null clears."""
+    row = _owned(sid)
+    if not row:
+        return jsonify({"ok": False, "error": "scenario not found"}), 404
+    body = request.get_json(silent=True) or {}
+    if "clientId" not in body:
+        return jsonify({"ok": False, "error": "clientId is required"}), 400
+    client_id, err = _client_tag(body.get("clientId"))
+    if err:
+        return jsonify({"ok": False, "error": err, "fields": {"clientId": err}}), 400
+    db.db().execute(
+        "UPDATE scenarios SET client_user_id = ?, updated_at = datetime('now') WHERE id = ?",
+        (client_id, sid))
+    return jsonify({"ok": True, "data": {"id": sid, "clientId": client_id}})
 
 
 @bp.get("/<int:sid>")
@@ -330,17 +388,22 @@ def create_scenario():
         return jsonify({"ok": False, "error": "name too long",
                         "fields": {"name": f"max {MAX_NAME} chars"}}), 400
     desc = (body.get("description") or "")[:MAX_DESC]
+    source = _source_text(body.get("sourceNotes"))
+    client_id, client_err = _client_tag(body.get("clientId"))
+    if client_err:
+        return jsonify({"ok": False, "error": client_err,
+                        "fields": {"clientId": client_err}}), 400
 
     fields = validate_inputs(body.get("inputs"))
     if fields:
         return jsonify({"ok": False, "error": "validation failed", "fields": fields}), 400
 
     sid = db.db().execute(
-        "INSERT INTO scenarios (user_id, name, description, inputs_json, address, suburb_id) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO scenarios (user_id, name, description, inputs_json, address, suburb_id, "
+        "source_notes, client_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (g.user["id"], name, desc, json.dumps(body.get("inputs", {})),
          _inputs_address(body.get("inputs", {}))[:300],
-         int(body.get("inputs", {}).get("suburbId", 0) or 0)),
+         int(body.get("inputs", {}).get("suburbId", 0) or 0), source, client_id),
     )
     row = db.db().fetch_one("SELECT * FROM scenarios WHERE id = ?", (sid,))
     return jsonify({"ok": True, "data": _scenario_row(row)}), 201
@@ -360,6 +423,16 @@ def update_scenario(sid):
     name = (body.get("name") or row["name"]).strip() or row["name"]
     desc = (body.get("description") if body.get("description") is not None
             else row["description"])[:MAX_DESC]
+    # Absent keys keep the stored value; an explicit null clientId clears it.
+    source = (_source_text(body.get("sourceNotes")) if "sourceNotes" in body
+              else row["source_notes"])
+    if "clientId" in body:
+        client_id, client_err = _client_tag(body.get("clientId"))
+        if client_err:
+            return jsonify({"ok": False, "error": client_err,
+                            "fields": {"clientId": client_err}}), 400
+    else:
+        client_id = row["client_user_id"]
 
     fields = validate_inputs(body.get("inputs", json.loads(row["inputs_json"])))
     if fields:
@@ -369,10 +442,11 @@ def update_scenario(sid):
     inputs = body.get("inputs", json.loads(row["inputs_json"]))
     db.db().execute(
         "UPDATE scenarios SET name = ?, description = ?, inputs_json = ?, "
-        "version = ?, address = ?, suburb_id = ?, updated_at = datetime('now') WHERE id = ?",
+        "version = ?, address = ?, suburb_id = ?, source_notes = ?, client_user_id = ?, "
+        "updated_at = datetime('now') WHERE id = ?",
         (name, desc, json.dumps(inputs), version,
          _inputs_address(inputs)[:300],
-         int(inputs.get("suburbId", 0) or 0), sid),
+         int(inputs.get("suburbId", 0) or 0), source, client_id, sid),
     )
     updated = db.db().fetch_one("SELECT * FROM scenarios WHERE id = ?", (sid,))
     return jsonify({"ok": True, "data": _scenario_row(updated)})
@@ -399,10 +473,10 @@ def duplicate_scenario(sid):
     body = request.get_json(silent=True) or {}
     new_name = (body.get("name") or f"{row['name']} (copy)").strip()[:MAX_NAME]
     new_sid = db.db().execute(
-        "INSERT INTO scenarios (user_id, name, description, inputs_json, address, suburb_id) "
-        "VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO scenarios (user_id, name, description, inputs_json, address, suburb_id, "
+        "source_notes, client_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (g.user["id"], new_name, row["description"], row["inputs_json"],
-         row["address"], row["suburb_id"]),
+         row["address"], row["suburb_id"], row["source_notes"], row["client_user_id"]),
     )
     # Copy comparable sales across so the variant keeps its evidence.
     comps = db.db().fetch_all("SELECT * FROM comps WHERE scenario_id = ?", (sid,))

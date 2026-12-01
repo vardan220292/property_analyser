@@ -36,7 +36,7 @@ _SCHEMA = [
         email         TEXT NOT NULL UNIQUE,
         password_hash TEXT NOT NULL,
         display_name  TEXT NOT NULL DEFAULT '',
-        role          TEXT NOT NULL DEFAULT 'investor',
+        role          TEXT NOT NULL DEFAULT 'ba',
         created_at    TEXT NOT NULL DEFAULT (datetime('now'))
     )
     """,
@@ -461,11 +461,7 @@ class Database:
     def ensure_schema(self):
         with self._lock:
             for stmt in _SCHEMA:
-                ddl = stmt
-                if self.dsn:
-                    for pat, repl in _PG_DDL_SUBS:
-                        ddl = pat.sub(repl, ddl)
-                self._exec_raw(ddl)
+                self._exec_raw(stmt)
             # Migration: DBs created before multi-user support lack user_id.
             cols = self._table_cols("scenarios")
             if "user_id" not in cols:
@@ -477,6 +473,16 @@ class Database:
             if "suburb_id" not in cols:
                 self._exec_raw(
                     "ALTER TABLE scenarios ADD COLUMN suburb_id INTEGER")
+            # BA-only fields: where the BA found the property (private) and the
+            # client it is being evaluated for. Kept as columns, never inside
+            # inputs_json — share snapshots copy inputs_json verbatim.
+            if "source_notes" not in cols:
+                self._exec_raw(
+                    "ALTER TABLE scenarios ADD COLUMN source_notes "
+                    "TEXT NOT NULL DEFAULT ''")
+            if "client_user_id" not in cols:
+                self._exec_raw(
+                    "ALTER TABLE scenarios ADD COLUMN client_user_id INTEGER")
             # Migration: ba_profiles created before BA contact fields existed.
             bp_cols = self._table_cols("ba_profiles")
             for col in ("phone", "email", "website", "office_address"):
@@ -507,7 +513,7 @@ class Database:
             # Role column for pre-platform DBs.
             if "role" not in self._table_cols("users"):
                 self._exec_raw(
-                    "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'investor'")
+                    "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'ba'")
             # Plan column for pre-billing DBs (ba accounts: trial | pro).
             if "plan" not in self._table_cols("users"):
                 self._exec_raw(
@@ -520,6 +526,12 @@ class Database:
                 "(SELECT id FROM users ORDER BY id LIMIT 1) "
                 "WHERE user_id IS NULL AND EXISTS (SELECT 1 FROM users)"
             )
+            # BA-only product: accounts created as 'investor' become BAs so
+            # they keep their scenarios and gain the workspace. Idempotent.
+            legacy = self.fetch_one("SELECT COUNT(*) AS n FROM users WHERE role = 'investor'")
+            if legacy and legacy["n"]:
+                self._exec_raw("UPDATE users SET role = 'ba' WHERE role = 'investor'")
+                print(f"[db] migrated {legacy['n']} investor account(s) to buyer's agent role")
             self._exec_raw(
                 "CREATE INDEX IF NOT EXISTS idx_scenarios_user ON scenarios(user_id)")
             self._conn.commit()
@@ -530,8 +542,12 @@ class Database:
             self._conn.commit()
 
     def _exec_raw(self, sql):
-        if self.dsn and not self._alive():
-            self._reconnect()
+        # Translate here so no raw statement can bypass the Postgres DDL subs.
+        if self.dsn:
+            for pat, repl in _PG_DDL_SUBS:
+                sql = pat.sub(repl, sql)
+            if not self._alive():
+                self._reconnect()
         cur = self._conn.cursor()
         cur.execute(sql)
         cur.close()

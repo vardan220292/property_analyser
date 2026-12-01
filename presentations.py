@@ -187,6 +187,11 @@ def create_presentation():
         return jsonify({"ok": False,
                         "error": "that email belongs to a password account — use a client email"}), 400
     ensure_client_profile(client["id"], g.user["id"], body.get("phone") or "", body.get("notes") or "")
+    # Sharing with a client tags the property for that client in the BA's
+    # deal list; an existing tag is left alone.
+    db.db().execute(
+        "UPDATE scenarios SET client_user_id = ? WHERE id = ? AND user_id = ? "
+        "AND client_user_id IS NULL", (client["id"], scenario["id"], g.user["id"]))
 
     title = (body.get("title") or scenario["name"]).strip()[:MAX_TITLE]
     extras = body.get("extras") or {}
@@ -298,15 +303,12 @@ def delete_presentation(pid):
 # Clients (BA-owned CRM)
 # ---------------------------------------------------------------------------
 
-@clients_bp.get("")
-@clients_bp.get("/")
-@auth.require_role("ba")
-def list_clients():
-    rows = db.db().fetch_all(
-        "SELECT cp.*, u.email, u.display_name FROM client_profiles cp "
-        "JOIN users u ON u.id = cp.user_id WHERE cp.ba_user_id = ? "
-        "ORDER BY cp.created_at DESC", (g.user["id"],))
-    data = [{
+_CLIENT_SELECT = ("SELECT cp.*, u.email, u.display_name FROM client_profiles cp "
+                  "JOIN users u ON u.id = cp.user_id ")
+
+
+def _client_out(r):
+    return {
         "id": r["user_id"],
         "email": r["email"],
         "name": r["display_name"] or r["email"].split("@")[0],
@@ -314,11 +316,83 @@ def list_clients():
         "notes": r["notes"],
         "status": r["status"],
         "createdAt": r["created_at"],
-        "presentations": db.db().fetch_one(
-            "SELECT COUNT(*) AS n FROM presentations WHERE client_user_id = ?",
-            (r["user_id"],))["n"],
-    } for r in rows]
+    }
+
+
+@clients_bp.get("")
+@clients_bp.get("/")
+@auth.require_role("ba")
+def list_clients():
+    rows = db.db().fetch_all(
+        _CLIENT_SELECT + "WHERE cp.ba_user_id = ? ORDER BY cp.created_at DESC",
+        (g.user["id"],))
+    data = [dict(_client_out(r), presentations=db.db().fetch_one(
+        "SELECT COUNT(*) AS n FROM presentations WHERE client_user_id = ?",
+        (r["user_id"],))["n"]) for r in rows]
     return jsonify({"ok": True, "data": data})
+
+
+@clients_bp.get("/<int:uid>")
+@auth.require_role("ba")
+def get_client(uid):
+    """Everything for one client in a single read: their deals (tagged
+    scenarios, with the BA-private source note), every proposal with its
+    events, and a merged newest-first activity timeline."""
+    prof = db.db().fetch_one(
+        _CLIENT_SELECT + "WHERE cp.user_id = ? AND cp.ba_user_id = ?",
+        (uid, g.user["id"]))
+    if not prof:
+        return jsonify({"ok": False, "error": "client not found"}), 404
+
+    deals = []
+    for r in db.db().fetch_all(
+            "SELECT id, name, address, source_notes, updated_at, inputs_json "
+            "FROM scenarios WHERE user_id = ? AND client_user_id = ? "
+            "ORDER BY updated_at DESC, id DESC", (g.user["id"], uid)):
+        try:
+            prop = (json.loads(r["inputs_json"]).get("properties") or [{}])[0]
+        except (ValueError, TypeError, AttributeError):
+            prop = {}
+        deals.append({
+            "id": r["id"], "name": r["name"], "address": r["address"],
+            "ownershipStatus": prop.get("ownershipStatus") or "considering",
+            "price": prop.get("purchasePrice"), "rent": prop.get("weeklyRent"),
+            "sourceNotes": r["source_notes"], "updatedAt": r["updated_at"],
+        })
+
+    presentations, activity = [], []
+    rows = db.db().fetch_all(
+        "SELECT * FROM presentations WHERE client_user_id = ? AND ba_user_id = ? "
+        "ORDER BY updated_at DESC, id DESC", (uid, g.user["id"]))
+    for row in rows:
+        item = _row_out(row)
+        events = db.db().fetch_all(
+            "SELECT e.type, e.body, e.created_at, u.display_name, u.email "
+            "FROM presentation_events e JOIN users u ON u.id = e.user_id "
+            "WHERE e.presentation_id = ? ORDER BY e.id DESC LIMIT 100", (row["id"],))
+        item["events"] = events
+        item["commentCount"] = sum(1 for e in events if e["type"] == "comment")
+        item["lastActivity"] = events[0]["created_at"] if events else None
+        item["portfolioId"] = (db.db().fetch_one(
+            "SELECT portfolio_id FROM portfolio_items WHERE presentation_id = ? LIMIT 1",
+            (row["id"],)) or {}).get("portfolio_id")
+        adj = db.db().fetch_one(
+            "SELECT updated_at FROM presentation_adjustments "
+            "WHERE presentation_id = ? AND user_id = ?", (row["id"], uid))
+        if adj:
+            item["clientAdjustedAt"] = adj["updated_at"]
+            activity.append({"at": adj["updated_at"], "type": "adjusted",
+                             "title": row["title"], "body": "", "who": item["clientName"]})
+        presentations.append(item)
+        for e in events:
+            activity.append({"at": e["created_at"], "type": e["type"], "title": row["title"],
+                             "body": e["body"] or "", "who": e["display_name"] or e["email"]})
+    activity.sort(key=lambda a: a["at"] or "", reverse=True)
+
+    return jsonify({"ok": True, "data": {
+        "client": _client_out(prof), "deals": deals,
+        "presentations": presentations, "activity": activity[:50],
+    }})
 
 
 @clients_bp.post("")
@@ -355,4 +429,13 @@ def update_client(uid):
          (body.get("notes") if body.get("notes") is not None else prof["notes"])[:2000],
          body.get("status") if body.get("status") in ("active", "archived") else prof["status"],
          uid))
-    return jsonify({"ok": True, "data": {"id": uid}})
+    # The display name lives on the client's user row; a typo fix is the
+    # common case, so the rename is allowed from here.
+    name = (body.get("name") or "").strip()[:80]
+    if name:
+        db.db().execute(
+            "UPDATE users SET display_name = ? WHERE id = ? AND role = 'client'", (name, uid))
+    refreshed = db.db().fetch_one(
+        _CLIENT_SELECT + "WHERE cp.user_id = ? AND cp.ba_user_id = ?",
+        (uid, g.user["id"]))
+    return jsonify({"ok": True, "data": _client_out(refreshed)})

@@ -4,7 +4,7 @@ Portfolio actuals — what ACTUALLY happened vs the projection.
 
 Rows are keyed (scenario, property, period_start): posting the same period
 again UPDATES it, so the entry form can be re-saved freely. Actuals belong
-to the scenario's owner (investor or BA); clients don't see this module.
+to the scenario's owner (the buyer's agent); clients don't see this module.
 """
 
 import datetime

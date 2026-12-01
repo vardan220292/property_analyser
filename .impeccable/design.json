@@ -1,0 +1,949 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T10:57:00Z",
+  "title": "Design System: Property Analyser — Signed-in App",
+  "seededFrom": {
+    "world": "digital-design-canon-warm-consumer-app-surface",
+    "catalog": "digital-design-canon-warm-consumer-app-surface",
+    "challenger": "warm-consumer-app-surface",
+    "seed": "seed:e79c0715f37ec780",
+    "decisionComp": ".impeccable/mocks/decision/challenger-warm.html"
+  },
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Warm Oat Ground",
+        "canonical": "oklch(96.0% 0.011 77)",
+        "tonalRamp": [
+          "oklch(15% 0.005 77)",
+          "oklch(27% 0.009 77)",
+          "oklch(39% 0.010 77)",
+          "oklch(52% 0.011 77)",
+          "oklch(64% 0.010 77)",
+          "oklch(76% 0.009 77)",
+          "oklch(86% 0.006 77)",
+          "oklch(95% 0.003 77)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Pure White Card",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(27% 0.000 90)",
+          "oklch(39% 0.000 90)",
+          "oklch(52% 0.000 90)",
+          "oklch(64% 0.000 90)",
+          "oklch(76% 0.000 90)",
+          "oklch(86% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ],
+        "purpose": "Top-level cards, the top bar, popovers, the scenario select, stat tiles inside a tinted panel."
+      },
+      "sunken": {
+        "role": "neutral",
+        "displayName": "Sunken Well",
+        "canonical": "oklch(98.0% 0.006 75)",
+        "tonalRamp": [
+          "oklch(15% 0.003 75)",
+          "oklch(27% 0.005 75)",
+          "oklch(39% 0.006 75)",
+          "oklch(52% 0.006 75)",
+          "oklch(64% 0.006 75)",
+          "oklch(76% 0.005 75)",
+          "oklch(86% 0.003 75)",
+          "oklch(95% 0.002 75)"
+        ],
+        "purpose": "Table heads, text inputs, the quick-search pill, the score-track bed, wells directly on the warm ground. Never a neutral fill inside a card."
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Warm Ink",
+        "canonical": "oklch(27.6% 0.008 59)",
+        "tonalRamp": [
+          "oklch(15% 0.004 59)",
+          "oklch(27% 0.006 59)",
+          "oklch(39% 0.008 59)",
+          "oklch(52% 0.008 59)",
+          "oklch(64% 0.008 59)",
+          "oklch(76% 0.006 59)",
+          "oklch(86% 0.004 59)",
+          "oklch(95% 0.002 59)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Ash Muted",
+        "canonical": "oklch(51.1% 0.011 62)",
+        "tonalRamp": [
+          "oklch(15% 0.005 62)",
+          "oklch(27% 0.009 62)",
+          "oklch(39% 0.010 62)",
+          "oklch(52% 0.011 62)",
+          "oklch(64% 0.010 62)",
+          "oklch(76% 0.009 62)",
+          "oklch(86% 0.006 62)",
+          "oklch(95% 0.003 62)"
+        ]
+      },
+      "action": {
+        "role": "primary",
+        "displayName": "Action Green",
+        "canonical": "oklch(51.4% 0.114 156)",
+        "tonalRamp": [
+          "oklch(15% 0.057 156)",
+          "oklch(27% 0.091 156)",
+          "oklch(39% 0.108 156)",
+          "oklch(52% 0.114 156)",
+          "oklch(64% 0.108 156)",
+          "oklch(76% 0.091 156)",
+          "oklch(86% 0.062 156)",
+          "oklch(95% 0.032 156)"
+        ]
+      },
+      "action-pressed": {
+        "role": "primary",
+        "displayName": "Deep Action Green",
+        "canonical": "oklch(43.8% 0.092 159)",
+        "tonalRamp": [
+          "oklch(15% 0.046 159)",
+          "oklch(27% 0.074 159)",
+          "oklch(39% 0.087 159)",
+          "oklch(52% 0.092 159)",
+          "oklch(64% 0.087 159)",
+          "oklch(76% 0.074 159)",
+          "oklch(86% 0.051 159)",
+          "oklch(95% 0.026 159)"
+        ]
+      },
+      "action-text": {
+        "role": "primary",
+        "displayName": "Action Green Text",
+        "canonical": "oklch(43.8% 0.092 159)",
+        "tonalRamp": [
+          "oklch(15% 0.046 159)",
+          "oklch(27% 0.074 159)",
+          "oklch(39% 0.087 159)",
+          "oklch(52% 0.092 159)",
+          "oklch(64% 0.087 159)",
+          "oklch(76% 0.074 159)",
+          "oklch(86% 0.051 159)",
+          "oklch(95% 0.026 159)"
+        ]
+      },
+      "action-tint": {
+        "role": "primary",
+        "displayName": "Green Tint",
+        "canonical": "oklch(95.1% 0.014 162)",
+        "tonalRamp": [
+          "oklch(15% 0.007 162)",
+          "oklch(27% 0.011 162)",
+          "oklch(39% 0.013 162)",
+          "oklch(52% 0.014 162)",
+          "oklch(64% 0.013 162)",
+          "oklch(76% 0.011 162)",
+          "oklch(86% 0.008 162)",
+          "oklch(95% 0.004 162)"
+        ]
+      },
+      "action-tint-ink": {
+        "role": "primary",
+        "displayName": "Green Tint Ink",
+        "canonical": "oklch(43.5% 0.091 159)",
+        "tonalRamp": [
+          "oklch(15% 0.046 159)",
+          "oklch(27% 0.073 159)",
+          "oklch(39% 0.087 159)",
+          "oklch(52% 0.091 159)",
+          "oklch(64% 0.087 159)",
+          "oklch(76% 0.073 159)",
+          "oklch(86% 0.050 159)",
+          "oklch(95% 0.026 159)"
+        ]
+      },
+      "good": {
+        "role": "secondary",
+        "displayName": "Verdict Green",
+        "canonical": "oklch(48.2% 0.113 154)",
+        "tonalRamp": [
+          "oklch(15% 0.057 154)",
+          "oklch(27% 0.091 154)",
+          "oklch(39% 0.108 154)",
+          "oklch(52% 0.113 154)",
+          "oklch(64% 0.108 154)",
+          "oklch(76% 0.091 154)",
+          "oklch(86% 0.062 154)",
+          "oklch(95% 0.032 154)"
+        ],
+        "purpose": "Positive values, Pass verdict chip and score track, \"working for it\" dots, the saved-state dot."
+      },
+      "good-tint": {
+        "role": "secondary",
+        "displayName": "Verdict Green Tint",
+        "canonical": "oklch(95.0% 0.017 157)",
+        "tonalRamp": [
+          "oklch(15% 0.008 157)",
+          "oklch(27% 0.013 157)",
+          "oklch(39% 0.016 157)",
+          "oklch(52% 0.017 157)",
+          "oklch(64% 0.016 157)",
+          "oklch(76% 0.013 157)",
+          "oklch(86% 0.009 157)",
+          "oklch(95% 0.005 157)"
+        ]
+      },
+      "bad": {
+        "role": "secondary",
+        "displayName": "Brick Red",
+        "canonical": "oklch(50.5% 0.190 28)",
+        "tonalRamp": [
+          "oklch(15% 0.095 28)",
+          "oklch(27% 0.152 28)",
+          "oklch(39% 0.181 28)",
+          "oklch(52% 0.190 28)",
+          "oklch(64% 0.181 28)",
+          "oklch(76% 0.152 28)",
+          "oklch(86% 0.105 28)",
+          "oklch(95% 0.053 28)"
+        ],
+        "purpose": "Negative or critical values, Caution verdict chip and score track, \"working against it\" dots."
+      },
+      "bad-tint": {
+        "role": "secondary",
+        "displayName": "Brick Red Tint",
+        "canonical": "oklch(95.0% 0.019 26)",
+        "tonalRamp": [
+          "oklch(15% 0.009 26)",
+          "oklch(27% 0.015 26)",
+          "oklch(39% 0.018 26)",
+          "oklch(52% 0.019 26)",
+          "oklch(64% 0.018 26)",
+          "oklch(76% 0.015 26)",
+          "oklch(86% 0.010 26)",
+          "oklch(95% 0.005 26)"
+        ]
+      },
+      "amber": {
+        "role": "secondary",
+        "displayName": "Burnt Amber",
+        "canonical": "oklch(47.3% 0.125 46)",
+        "tonalRamp": [
+          "oklch(15% 0.062 46)",
+          "oklch(27% 0.100 46)",
+          "oklch(39% 0.118 46)",
+          "oklch(52% 0.125 46)",
+          "oklch(64% 0.118 46)",
+          "oklch(76% 0.100 46)",
+          "oklch(86% 0.069 46)",
+          "oklch(95% 0.035 46)"
+        ],
+        "purpose": "Conditional verdict chip and score track, the Edited save state, heads-ups, under offer, default status pill, table totals rows."
+      },
+      "amber-tint": {
+        "role": "secondary",
+        "displayName": "Amber Wash",
+        "canonical": "oklch(96.0% 0.030 79)",
+        "tonalRamp": [
+          "oklch(15% 0.015 79)",
+          "oklch(27% 0.024 79)",
+          "oklch(39% 0.028 79)",
+          "oklch(52% 0.030 79)",
+          "oklch(64% 0.028 79)",
+          "oklch(76% 0.024 79)",
+          "oklch(86% 0.016 79)",
+          "oklch(95% 0.008 79)"
+        ]
+      },
+      "amber-line": {
+        "role": "secondary",
+        "displayName": "Sand Line",
+        "canonical": "oklch(84.7% 0.082 82)",
+        "tonalRamp": [
+          "oklch(15% 0.041 82)",
+          "oklch(27% 0.066 82)",
+          "oklch(39% 0.078 82)",
+          "oklch(52% 0.082 82)",
+          "oklch(64% 0.078 82)",
+          "oklch(76% 0.066 82)",
+          "oklch(86% 0.045 82)",
+          "oklch(95% 0.023 82)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(92.8% 0.015 77)",
+        "tonalRamp": [
+          "oklch(15% 0.008 77)",
+          "oklch(27% 0.012 77)",
+          "oklch(39% 0.015 77)",
+          "oklch(52% 0.015 77)",
+          "oklch(64% 0.015 77)",
+          "oklch(76% 0.012 77)",
+          "oklch(86% 0.008 77)",
+          "oklch(95% 0.004 77)"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "oklch(86.5% 0.024 76)",
+        "tonalRamp": [
+          "oklch(15% 0.012 76)",
+          "oklch(27% 0.019 76)",
+          "oklch(39% 0.023 76)",
+          "oklch(52% 0.024 76)",
+          "oklch(64% 0.023 76)",
+          "oklch(76% 0.019 76)",
+          "oklch(86% 0.013 76)",
+          "oklch(95% 0.007 76)"
+        ]
+      },
+      "hover-wash": {
+        "role": "neutral",
+        "displayName": "Hover Wash",
+        "canonical": "oklch(94.0% 0.015 77)",
+        "tonalRamp": [
+          "oklch(15% 0.008 77)",
+          "oklch(27% 0.012 77)",
+          "oklch(39% 0.015 77)",
+          "oklch(52% 0.015 77)",
+          "oklch(64% 0.015 77)",
+          "oklch(76% 0.012 77)",
+          "oklch(86% 0.008 77)",
+          "oklch(95% 0.004 77)"
+        ]
+      },
+      "chart-amber": {
+        "role": "tertiary",
+        "displayName": "Ochre",
+        "canonical": "oklch(56.8% 0.120 62)",
+        "tonalRamp": [
+          "oklch(15% 0.060 62)",
+          "oklch(27% 0.096 62)",
+          "oklch(39% 0.114 62)",
+          "oklch(52% 0.120 62)",
+          "oklch(64% 0.114 62)",
+          "oklch(76% 0.096 62)",
+          "oklch(86% 0.066 62)",
+          "oklch(95% 0.034 62)"
+        ]
+      },
+      "chart-slate": {
+        "role": "tertiary",
+        "displayName": "Slate",
+        "canonical": "oklch(49.6% 0.060 254)",
+        "tonalRamp": [
+          "oklch(15% 0.030 254)",
+          "oklch(27% 0.048 254)",
+          "oklch(39% 0.057 254)",
+          "oklch(52% 0.060 254)",
+          "oklch(64% 0.057 254)",
+          "oklch(76% 0.048 254)",
+          "oklch(86% 0.033 254)",
+          "oklch(95% 0.017 254)"
+        ]
+      },
+      "chart-sand": {
+        "role": "tertiary",
+        "displayName": "Sand",
+        "canonical": "oklch(59.8% 0.025 67)",
+        "tonalRamp": [
+          "oklch(15% 0.013 67)",
+          "oklch(27% 0.020 67)",
+          "oklch(39% 0.024 67)",
+          "oklch(52% 0.025 67)",
+          "oklch(64% 0.024 67)",
+          "oklch(76% 0.020 67)",
+          "oklch(86% 0.014 67)",
+          "oklch(95% 0.007 67)"
+        ]
+      },
+      "dark-ground": {
+        "role": "neutral",
+        "displayName": "Dark Ground",
+        "canonical": "oklch(19.4% 0.006 56)",
+        "tonalRamp": [
+          "oklch(15% 0.003 56)",
+          "oklch(27% 0.005 56)",
+          "oklch(39% 0.006 56)",
+          "oklch(52% 0.006 56)",
+          "oklch(64% 0.006 56)",
+          "oklch(76% 0.005 56)",
+          "oklch(86% 0.003 56)",
+          "oklch(95% 0.002 56)"
+        ]
+      },
+      "dark-card": {
+        "role": "neutral",
+        "displayName": "Dark Card",
+        "canonical": "oklch(23.4% 0.010 67)",
+        "tonalRamp": [
+          "oklch(15% 0.005 67)",
+          "oklch(27% 0.008 67)",
+          "oklch(39% 0.009 67)",
+          "oklch(52% 0.010 67)",
+          "oklch(64% 0.009 67)",
+          "oklch(76% 0.008 67)",
+          "oklch(86% 0.005 67)",
+          "oklch(95% 0.003 67)"
+        ]
+      },
+      "dark-sunken": {
+        "role": "neutral",
+        "displayName": "Dark Well",
+        "canonical": "oklch(21.1% 0.007 67)",
+        "tonalRamp": [
+          "oklch(15% 0.004 67)",
+          "oklch(27% 0.006 67)",
+          "oklch(39% 0.007 67)",
+          "oklch(52% 0.007 67)",
+          "oklch(64% 0.007 67)",
+          "oklch(76% 0.006 67)",
+          "oklch(86% 0.004 67)",
+          "oklch(95% 0.002 67)"
+        ]
+      },
+      "dark-raised": {
+        "role": "neutral",
+        "displayName": "Dark Raised",
+        "canonical": "oklch(24.8% 0.016 71)",
+        "tonalRamp": [
+          "oklch(15% 0.008 71)",
+          "oklch(27% 0.013 71)",
+          "oklch(39% 0.015 71)",
+          "oklch(52% 0.016 71)",
+          "oklch(64% 0.015 71)",
+          "oklch(76% 0.013 71)",
+          "oklch(86% 0.009 71)",
+          "oklch(95% 0.004 71)"
+        ]
+      },
+      "dark-ink": {
+        "role": "neutral",
+        "displayName": "Dark Ink",
+        "canonical": "oklch(95.1% 0.010 73)",
+        "tonalRamp": [
+          "oklch(15% 0.005 73)",
+          "oklch(27% 0.008 73)",
+          "oklch(39% 0.009 73)",
+          "oklch(52% 0.010 73)",
+          "oklch(64% 0.009 73)",
+          "oklch(76% 0.008 73)",
+          "oklch(86% 0.005 73)",
+          "oklch(95% 0.003 73)"
+        ]
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "Dark Muted",
+        "canonical": "oklch(69.9% 0.022 70)",
+        "tonalRamp": [
+          "oklch(15% 0.011 70)",
+          "oklch(27% 0.017 70)",
+          "oklch(39% 0.020 70)",
+          "oklch(52% 0.022 70)",
+          "oklch(64% 0.020 70)",
+          "oklch(76% 0.017 70)",
+          "oklch(86% 0.012 70)",
+          "oklch(95% 0.006 70)"
+        ]
+      },
+      "dark-action-text": {
+        "role": "primary",
+        "displayName": "Dark Action Green Text",
+        "canonical": "oklch(76.4% 0.127 160)",
+        "tonalRamp": [
+          "oklch(15% 0.064 160)",
+          "oklch(27% 0.102 160)",
+          "oklch(39% 0.121 160)",
+          "oklch(52% 0.127 160)",
+          "oklch(64% 0.121 160)",
+          "oklch(76% 0.102 160)",
+          "oklch(86% 0.070 160)",
+          "oklch(95% 0.036 160)"
+        ]
+      },
+      "dark-good": {
+        "role": "secondary",
+        "displayName": "Dark Verdict Green",
+        "canonical": "oklch(82.0% 0.121 158)",
+        "tonalRamp": [
+          "oklch(15% 0.060 158)",
+          "oklch(27% 0.097 158)",
+          "oklch(39% 0.115 158)",
+          "oklch(52% 0.121 158)",
+          "oklch(64% 0.115 158)",
+          "oklch(76% 0.097 158)",
+          "oklch(86% 0.066 158)",
+          "oklch(95% 0.034 158)"
+        ]
+      },
+      "dark-bad": {
+        "role": "secondary",
+        "displayName": "Dark Brick Red",
+        "canonical": "oklch(75.9% 0.117 23)",
+        "tonalRamp": [
+          "oklch(15% 0.058 23)",
+          "oklch(27% 0.093 23)",
+          "oklch(39% 0.111 23)",
+          "oklch(52% 0.117 23)",
+          "oklch(64% 0.111 23)",
+          "oklch(76% 0.093 23)",
+          "oklch(86% 0.064 23)",
+          "oklch(95% 0.033 23)"
+        ]
+      },
+      "dark-amber": {
+        "role": "secondary",
+        "displayName": "Dark Amber",
+        "canonical": "oklch(81.2% 0.104 75)",
+        "tonalRamp": [
+          "oklch(15% 0.052 75)",
+          "oklch(27% 0.084 75)",
+          "oklch(39% 0.099 75)",
+          "oklch(52% 0.104 75)",
+          "oklch(64% 0.099 75)",
+          "oklch(76% 0.084 75)",
+          "oklch(86% 0.057 75)",
+          "oklch(95% 0.029 75)"
+        ]
+      },
+      "dark-amber-tint": {
+        "role": "secondary",
+        "displayName": "Dark Amber Wash",
+        "canonical": "oklch(28.8% 0.028 76)",
+        "tonalRamp": [
+          "oklch(15% 0.014 76)",
+          "oklch(27% 0.022 76)",
+          "oklch(39% 0.027 76)",
+          "oklch(52% 0.028 76)",
+          "oklch(64% 0.027 76)",
+          "oklch(76% 0.022 76)",
+          "oklch(86% 0.015 76)",
+          "oklch(95% 0.008 76)"
+        ]
+      },
+      "dark-amber-line": {
+        "role": "secondary",
+        "displayName": "Dark Sand Line",
+        "canonical": "#6b5326",
+        "tonalRamp": [
+          "oklch(15% 0.020 76)",
+          "oklch(27% 0.032 76)",
+          "oklch(39% 0.038 76)",
+          "oklch(52% 0.040 76)",
+          "oklch(64% 0.038 76)",
+          "oklch(76% 0.032 76)",
+          "oklch(86% 0.022 76)",
+          "oklch(95% 0.011 76)"
+        ]
+      },
+      "dark-line": {
+        "role": "neutral",
+        "displayName": "Dark Hairline",
+        "canonical": "oklch(31.1% 0.015 63)",
+        "tonalRamp": [
+          "oklch(15% 0.007 63)",
+          "oklch(27% 0.012 63)",
+          "oklch(39% 0.014 63)",
+          "oklch(52% 0.015 63)",
+          "oklch(64% 0.014 63)",
+          "oklch(76% 0.012 63)",
+          "oklch(86% 0.008 63)",
+          "oklch(95% 0.004 63)"
+        ]
+      },
+      "dark-line-strong": {
+        "role": "neutral",
+        "displayName": "Dark Strong Hairline",
+        "canonical": "oklch(38.5% 0.017 67)",
+        "tonalRamp": [
+          "oklch(15% 0.009 67)",
+          "oklch(27% 0.014 67)",
+          "oklch(39% 0.016 67)",
+          "oklch(52% 0.017 67)",
+          "oklch(64% 0.016 67)",
+          "oklch(76% 0.014 67)",
+          "oklch(86% 0.009 67)",
+          "oklch(95% 0.005 67)"
+        ]
+      },
+      "dark-hover-wash": {
+        "role": "neutral",
+        "displayName": "Dark Hover Wash",
+        "canonical": "oklch(26.9% 0.013 62)",
+        "tonalRamp": [
+          "oklch(15% 0.006 62)",
+          "oklch(27% 0.010 62)",
+          "oklch(39% 0.012 62)",
+          "oklch(52% 0.013 62)",
+          "oklch(64% 0.012 62)",
+          "oklch(76% 0.010 62)",
+          "oklch(86% 0.007 62)",
+          "oklch(95% 0.004 62)"
+        ]
+      },
+      "dark-chart-slate": {
+        "role": "tertiary",
+        "displayName": "Dark Slate",
+        "canonical": "oklch(76.9% 0.050 255)",
+        "tonalRamp": [
+          "oklch(15% 0.025 255)",
+          "oklch(27% 0.040 255)",
+          "oklch(39% 0.048 255)",
+          "oklch(52% 0.050 255)",
+          "oklch(64% 0.048 255)",
+          "oklch(76% 0.040 255)",
+          "oklch(86% 0.028 255)",
+          "oklch(95% 0.014 255)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Dashboard title only; 22.4px on narrow viewports, 28px at rest."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page title on every section other than the dashboard; 20.8–25.6px."
+      },
+      "title": {
+        "displayName": "Card Title",
+        "purpose": "Card titles at 18px, one per card."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Verdict word and Deal Check score at 26px, tabular."
+      },
+      "stat": {
+        "displayName": "Stat Figure",
+        "purpose": "Card values and verdict stat row at 24px, tabular."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Sentences, attention-list copy and the verdict basis at 15px, tabular numerals."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons, inputs, nav child links, chart ticks at 14px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "The workhorse 13px size: hints, notes, table text, chips, units, nav group labels, the quick-search pill, scenario select, save state and account name."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow",
+        "value": "0 1px 2px rgba(43, 39, 36, 0.05), 0 6px 18px rgba(43, 39, 36, 0.055)",
+        "purpose": "Resting shadow on every top-level card, panel and chart card."
+      },
+      {
+        "name": "shadow-lift",
+        "value": "0 10px 28px rgba(43, 39, 36, 0.1)",
+        "purpose": "Hover state of top-level cards; overlays, command palette, dialog, phone drawer."
+      },
+      {
+        "name": "shadow-dark",
+        "value": "0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.32)",
+        "purpose": "Resting card shadow in dark theme."
+      },
+      {
+        "name": "shadow-lift-dark",
+        "value": "0 10px 28px rgba(0, 0, 0, 0.45)",
+        "purpose": "Lift shadow in dark theme."
+      },
+      {
+        "name": "ring",
+        "value": "0 0 0 3px rgba(27, 122, 75, 0.22)",
+        "purpose": "Focus ring on text fields, selects and textareas (dark: rgba(95, 203, 150, 0.3))."
+      },
+      {
+        "name": "outline",
+        "value": "2px solid #14613f, offset 2px",
+        "purpose": "Keyboard focus on buttons, links and summaries."
+      },
+      {
+        "name": "switch-thumb",
+        "value": "0 1px 2px rgba(43, 39, 36, 0.3)",
+        "purpose": "The what-if toggle knob only."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "transform: scale(0.98) to 1; 140ms cubic-bezier(0.2, 0.8, 0.3, 1)",
+        "purpose": "The one authored motion moment — active press on any button."
+      },
+      {
+        "name": "state-color",
+        "value": "background-color, border-color, color 140ms ease",
+        "purpose": "Button, chip, icon-button and input state changes."
+      },
+      {
+        "name": "card-lift",
+        "value": "box-shadow, border-color 160ms ease",
+        "purpose": "Top-level card hover lift."
+      },
+      {
+        "name": "disclosure",
+        "value": "200ms ease-out; chevron rotate 160ms ease",
+        "purpose": "Disclosure groups, rail width and drawer, scrim."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation/transition-duration 0.01ms; button press transform none",
+        "purpose": "prefers-reduced-motion: reduce collapses all motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "xl",
+        "value": "1240px"
+      },
+      {
+        "name": "lg",
+        "value": "1080px"
+      },
+      {
+        "name": "md",
+        "value": "900px"
+      },
+      {
+        "name": "sm",
+        "value": "760px"
+      },
+      {
+        "name": "xs",
+        "value": "640px"
+      },
+      {
+        "name": "xxs",
+        "value": "480px"
+      }
+    ],
+    "layout": {
+      "topbarHeight": "4rem; wraps to two rows (about 99px, minimum 3.5rem) at <=760px",
+      "railWidth": "14.5rem",
+      "railCompactWidth": "4.25rem",
+      "canvasPadding": "1.5rem clamp(1rem, 2vw, 1.75rem) 3.5rem",
+      "maxColumn": "92rem",
+      "topBarRows": "one row on desktop (toggle, mark, quick search, scenario select, save state, Compare, Add property, account); at <=760px the scenario select and save state take a second row and Compare moves to the dashboard head",
+      "railFooter": "none",
+      "railGroups": "Analyse, Research, Manage open by default on desktop"
+    },
+    "darkTheme": {
+      "actionFill": "#1b7a4b",
+      "actionFillHover": "#219060",
+      "actionTint": "rgba(95, 203, 150, 0.13)",
+      "goodTint": "rgba(123, 220, 166, 0.13)",
+      "badTint": "rgba(242, 146, 142, 0.13)",
+      "chartGrid": "rgba(243, 238, 232, 0.1)",
+      "chartInk": "#f3eee8",
+      "chartTick": "#a79c90",
+      "chartGood": "#7bdca6",
+      "chartBad": "#f2928e",
+      "chartAmber": "#e9b872",
+      "chartSand": "#a79c90"
+    }
+  },
+  "components": [
+    {
+      "name": "Top Bar",
+      "kind": "nav",
+      "refersTo": "topbar-search",
+      "description": "The one 64px white bar: rail toggle, RV mark, quick-search pill, scenario select with its save state, Compare, Add property and the account menu. No second bar.",
+      "html": "<header class=\"ds-topbar\"><button class=\"ds-rail-toggle\" type=\"button\" aria-label=\"Toggle navigation\"><span></span><span></span><span></span></button><a class=\"ds-brand\" href=\"#\"><span class=\"ds-mark\">RV</span><span class=\"ds-wordmark\">Property<b>Analyser</b></span></a><button class=\"ds-search\" type=\"button\"><svg class=\"ds-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M20 20l-4-4\"/></svg><span>Quick search</span><kbd>⌘ K</kbd></button><div class=\"ds-scenario\"><select class=\"ds-select\" aria-label=\"Open scenario\"><option>25 Bay St, Brisbane</option></select><button class=\"ds-save\" type=\"button\" data-state=\"saved\"><span class=\"ds-save-text\">Saved 4 min ago</span><svg class=\"ds-chev\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg></button></div><div class=\"ds-right\"><button class=\"ds-ghost\" type=\"button\">Compare</button><button class=\"ds-primary\" type=\"button\">+ Add property</button><button class=\"ds-account\" type=\"button\"><span class=\"ds-avatar\">A</span><span class=\"ds-user\">Alex</span><svg class=\"ds-chev\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg></button></div></header>",
+      "css": ".ds-topbar{display:flex;align-items:center;gap:0.85rem;min-height:4rem;padding:0 1.25rem;border-bottom:1px solid var(--bd);background:var(--card);font-family:var(--font-sans);color:var(--txt)}.ds-rail-toggle{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:2.25rem;height:2.25rem;padding:0;border:1px solid transparent;border-radius:var(--radius-sm);background:var(--sunken);color:var(--muted);cursor:pointer;transition:background-color 0.14s ease,color 0.14s ease}.ds-rail-toggle:hover{background:var(--hover);color:var(--txt)}.ds-rail-toggle span{display:block;width:15px;height:1.75px;border-radius:2px;background:currentColor}.ds-brand{display:inline-flex;align-items:center;gap:0.65rem;color:var(--txt);font-size:1rem;font-weight:650;letter-spacing:-0.03em;text-decoration:none;white-space:nowrap}.ds-mark{display:inline-grid;place-items:center;width:2.25rem;height:2.25rem;border-radius:0.65rem;background:var(--txt);color:var(--card);font-size:0.875rem;font-weight:700;letter-spacing:-0.02em}.ds-wordmark b{font-weight:750}.ds-scenario{display:flex;align-items:center;gap:0.3rem;min-width:0;flex:1 1 auto;margin-left:0.75rem}.ds-search{display:inline-flex;align-items:center;gap:0.45rem;min-height:2.35rem;padding:0.35rem 0.7rem;border:1px solid var(--bd);border-radius:var(--radius-pill);background:var(--sunken);color:var(--muted);font-family:var(--font-sans);font-size:0.8125rem;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color 0.14s ease,color 0.14s ease,border-color 0.14s ease}.ds-search:hover{border-color:var(--bd-strong);background:var(--card);color:var(--txt)}.ds-search kbd{padding:0.1rem 0.32rem;border:1px solid var(--bd-strong);border-radius:0.35rem;background:var(--card);color:var(--muted);font-family:inherit;font-size:0.8125rem;font-weight:600}.ds-ico{width:1rem;height:1rem;flex:none}.ds-chev{width:0.9rem;height:0.9rem;color:var(--muted);flex:none}.ds-select{min-height:2.35rem;max-width:16rem;padding:0.35rem 0.75rem;border:1px solid var(--bd-strong);border-radius:0.625rem;background:var(--card);color:var(--txt);font-family:var(--font-sans);font-size:0.8125rem;font-weight:600}.ds-save{display:inline-flex;align-items:center;gap:0.3rem;min-height:2.35rem;padding:0.35rem 0.7rem;border:0;border-radius:0.625rem;background:transparent;color:var(--muted);font-family:var(--font-sans);font-size:0.8125rem;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color 0.14s ease,color 0.14s ease}.ds-save:hover{background:var(--hover);color:var(--txt)}.ds-save[data-state=\"edited\"]{color:var(--amber)}.ds-save[data-state=\"saved\"] .ds-save-text::before{content:\"\";display:inline-block;width:0.45rem;height:0.45rem;margin-right:0.4rem;border-radius:50%;background:var(--good);vertical-align:0.05rem}.ds-right{display:flex;align-items:center;gap:0.5rem;margin-left:auto}.ds-account{display:inline-flex;align-items:center;gap:0.45rem;min-height:2.35rem;padding:0.2rem 0.45rem 0.2rem 0.2rem;border:0;border-radius:var(--radius-pill);background:transparent;cursor:pointer;transition:background-color 0.14s ease}.ds-account:hover{background:var(--hover)}.ds-avatar{display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;border-radius:999px;background:var(--txt);color:var(--card);font-size:0.8125rem;font-weight:750}.ds-user{font-size:0.8125rem;font-weight:600;color:var(--txt)}@media (max-width:900px){.ds-search span,.ds-search kbd{display:none}.ds-search{padding:0.35rem 0.6rem}}@media (max-width:760px){.ds-topbar{flex-wrap:wrap;row-gap:0.35rem;min-height:3.5rem;padding:0.5rem 0.85rem;gap:0.6rem}.ds-scenario{order:10;flex:1 0 100%;margin-left:0}.ds-select{flex:1 1 auto;max-width:none;min-width:0}.ds-right .ds-ghost{display:none}}@media (max-width:480px){.ds-user,.ds-wordmark{display:none}}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one green fill — for the single action a view wants taken.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Save</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:0.35rem;min-height:2.4rem;padding:0.45rem 0.85rem;border:1px solid var(--bd-strong,#dcd1c2);border-radius:var(--radius-sm,0.55rem);background:var(--card,#fff);color:var(--txt,#2b2724);font-family:var(--font-sans,'Figtree',system-ui,sans-serif);font-size:0.875rem;font-weight:600;line-height:1.25;cursor:pointer;transition:background-color .14s ease,border-color .14s ease,color .14s ease,box-shadow .14s ease,transform .14s cubic-bezier(.2,.8,.3,1)} .ds-btn:hover:not(:disabled){border-color:var(--pri-text,#14613f);color:var(--pri-text,#14613f)} .ds-btn:active:not(:disabled){transform:scale(.98)} .ds-btn:disabled{opacity:.5;cursor:not-allowed;transform:none} .ds-btn:focus-visible{outline:2px solid var(--pri-text,#14613f);outline-offset:2px} .ds-btn-primary,.ds-btn-primary:hover:not(:disabled){background:var(--pri,#1b7a4b);border-color:var(--pri,#1b7a4b);color:#fff;font-weight:650} .ds-btn-primary:hover:not(:disabled){background:var(--pri-dark,#14613f);border-color:var(--pri-dark,#14613f)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The default button: white fill, strong hairline, green text and border on hover.",
+      "html": "<button class=\"ds-btn\">Reset</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:0.35rem;min-height:2.4rem;padding:0.45rem 0.85rem;border:1px solid var(--bd-strong,#dcd1c2);border-radius:var(--radius-sm,0.55rem);background:var(--card,#fff);color:var(--txt,#2b2724);font-family:var(--font-sans,'Figtree',system-ui,sans-serif);font-size:0.875rem;font-weight:600;line-height:1.25;cursor:pointer;transition:background-color .14s ease,border-color .14s ease,color .14s ease,transform .14s cubic-bezier(.2,.8,.3,1)} .ds-btn:hover:not(:disabled){border-color:var(--pri-text,#14613f);color:var(--pri-text,#14613f)} .ds-btn:active:not(:disabled){transform:scale(.98)} .ds-btn:disabled{opacity:.5;cursor:not-allowed;transform:none} .ds-btn:focus-visible{outline:2px solid var(--pri-text,#14613f);outline-offset:2px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Quiet 13px secondary for toolbars; never wraps.",
+      "html": "<button class=\"ds-btn-ghost\">Compare</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:0.35rem;min-height:2.4rem;padding:0.45rem 0.85rem;border:1px solid var(--bd-strong,#dcd1c2);border-radius:var(--radius-sm,0.55rem);background:var(--card,#fff);color:var(--txt,#2b2724);font-family:var(--font-sans,'Figtree',system-ui,sans-serif);font-size:0.8125rem;font-weight:600;line-height:1.25;white-space:nowrap;cursor:pointer;transition:background-color .14s ease,border-color .14s ease,color .14s ease,transform .14s cubic-bezier(.2,.8,.3,1)} .ds-btn-ghost:hover{border-color:var(--pri-text,#14613f);color:var(--pri-text,#14613f)} .ds-btn-ghost:active{transform:scale(.98)} .ds-btn-ghost:focus-visible{outline:2px solid var(--pri-text,#14613f);outline-offset:2px}"
+    },
+    {
+      "name": "Link Button",
+      "kind": "button",
+      "refersTo": "button-link",
+      "description": "A button that behaves like a link: no chrome, underlined green text.",
+      "html": "<button class=\"ds-link-btn\">How this is worked out</button>",
+      "css": ".ds-link-btn{display:inline-flex;align-items:center;min-height:1.75rem;margin:0;padding:0;border:0;border-radius:0;background:none;color:var(--pri-text,#14613f);font-family:var(--font-sans,'Figtree',system-ui,sans-serif);font-size:0.8125rem;font-weight:650;text-align:left;text-decoration:underline;text-underline-offset:0.18em;cursor:pointer;transition:color .14s ease} .ds-link-btn:hover{color:var(--pri-dark,#14613f)} .ds-link-btn:focus-visible{outline:2px solid var(--pri-text,#14613f);outline-offset:2px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Sunken fill, strong hairline, green ring on focus; label inline above in 13px muted.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Purchase price</span><input class=\"ds-input\" type=\"number\" value=\"720000\"><span class=\"ds-field-unit\">AUD</span></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:0.3rem;font-family:var(--font-sans,'Figtree',system-ui,sans-serif)} .ds-field-label{color:var(--muted,#6b6560);font-size:0.8125rem;font-weight:600;line-height:1.55} .ds-input{width:100%;min-height:2.5rem;padding:0.45rem 0.65rem;border:1px solid var(--bd-strong,#dcd1c2);border-radius:var(--radius-sm,0.55rem);background:var(--sunken,#fbf8f4);color:var(--txt,#2b2724);font-family:inherit;font-size:0.875rem;font-weight:600;font-variant-numeric:tabular-nums;transition:border-color .14s ease,box-shadow .14s ease,background-color .14s ease} .ds-input:hover{background:var(--card,#fff)} .ds-input:focus-visible{outline:0;border-color:var(--pri-text,#14613f);box-shadow:0 0 0 3px rgba(27,122,75,.22)} .ds-input:disabled{opacity:.5;cursor:not-allowed} .ds-field-unit{color:var(--muted,#6b6560);font-size:0.8125rem;font-weight:500}"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Multi-select metric chip; the active one is a green tint with a filled dot when it is the colour metric.",
+      "html": "<div class=\"ds-chip-row\"><button class=\"ds-chip\">Median rent</button><button class=\"ds-chip ds-chip-active ds-chip-primary\">Yield</button></div>",
+      "css": ".ds-chip-row{display:flex;flex-wrap:wrap;gap:0.45rem;font-family:var(--font-sans,'Figtree',system-ui,sans-serif)} .ds-chip{display:inline-flex;align-items:center;gap:0.3rem;min-height:2.1rem;padding:0.3rem 0.7rem;border:1px solid var(--bd,#ede6dc);border-radius:var(--radius-pill,999px);background:var(--sunken,#fbf8f4);color:var(--muted,#6b6560);font-family:inherit;font-size:0.8125rem;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color .14s ease,border-color .14s ease,color .14s ease} .ds-chip:hover{color:var(--txt,#2b2724);background:var(--card,#fff);border-color:var(--bd-strong,#dcd1c2)} .ds-chip:focus-visible{outline:2px solid var(--pri-text,#14613f);outline-offset:2px} .ds-chip-active,.ds-chip-active:hover{background:var(--pri-soft,#e7f2ec);border-color:color-mix(in srgb,var(--pri-text,#14613f) 35%,transparent);color:var(--pri-ink,#14603e);font-weight:650} .ds-chip-primary::after{content:'';width:0.4rem;height:0.4rem;border-radius:50%;background:var(--pri,#1b7a4b)}"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "pill-status",
+      "description": "Sentence-case tinted pill for a state; amber is the default conditional state.",
+      "html": "<div class=\"ds-pill-row\"><span class=\"ds-pill ds-pill-purchased\">Purchased</span><span class=\"ds-pill ds-pill-under-offer\">Under offer</span><span class=\"ds-pill ds-pill-considering\">Considering</span></div>",
+      "css": ".ds-pill-row{display:flex;flex-wrap:wrap;gap:0.45rem;font-family:var(--font-sans,'Figtree',system-ui,sans-serif)} .ds-pill{display:inline-block;padding:0.1rem 0.5rem;border-radius:var(--radius-pill,999px);font-size:0.8125rem;font-weight:650;line-height:1.55;white-space:nowrap;vertical-align:middle} .ds-pill-under-offer{background:var(--amber-soft,#fdf0dc);color:var(--amber,#92400e)} .ds-pill-purchased{background:var(--good-soft,#e6f2ea);color:var(--good,#15703f)} .ds-pill-considering{background:var(--sunken,#fbf8f4);color:var(--muted,#6b6560)}"
+    },
+    {
+      "name": "Section Card with Flat Inner Group",
+      "kind": "card",
+      "refersTo": "section-card",
+      "description": "White card, hairline, card shadow, 18px title and one hint; an inner key-value group sits flat under a hairline rule — no second card, no neutral tint.",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">Cash flow</h2><p class=\"ds-card-hint\">Annual operating costs for the selected property and year.</p><dl class=\"ds-inner\"><div><dt>Net cash flow</dt><dd>-$4,120</dd></div><div><dt>Rental income</dt><dd>$31,200</dd></div><div><dt>Operating expenses</dt><dd>$35,320</dd></div></dl><details class=\"ds-disclosure\"><summary>Advanced</summary><p class=\"ds-card-hint\">Vacancy, maintenance and management assumptions.</p></details></section>",
+      "css": ".ds-card{padding:1.5rem;border:1px solid var(--bd);border-radius:var(--radius-lg);background:var(--card);box-shadow:var(--shadow);font-family:var(--font-sans);color:var(--txt);transition:border-color 0.16s ease,box-shadow 0.16s ease}.ds-card:hover{border-color:var(--bd-strong);box-shadow:var(--shadow-lift)}.ds-card-title{margin:0 0 0.3rem;font-size:1.125rem;font-weight:650;letter-spacing:-0.02em;line-height:1.35}.ds-card-hint{margin:0;max-width:68ch;color:var(--muted);font-size:0.8125rem;line-height:1.55}.ds-inner{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0.85rem 1rem;margin:0.85rem 0 0;padding:0.85rem 1rem 0.85rem 0;border:0;border-top:1px solid var(--bd);border-radius:0;background:transparent;box-shadow:none}.ds-inner dt{color:var(--muted);font-size:0.8125rem;font-weight:600;line-height:1.4}.ds-inner dd{margin:0;font-size:1.5rem;font-weight:650;letter-spacing:-0.03em;line-height:1.25;font-variant-numeric:tabular-nums}.ds-disclosure{margin:0.6rem 0 0;padding:0;border:0;border-top:1px solid var(--bd);border-radius:0;background:transparent}.ds-disclosure summary{padding:0.6rem 0 0.2rem;color:var(--muted);font-size:0.8125rem;font-weight:650;cursor:pointer;transition:color 0.14s ease}.ds-disclosure summary:hover{color:var(--txt)}.ds-disclosure summary:focus-visible{outline:2px solid var(--pri-text);outline-offset:2px}.ds-disclosure p{padding-top:0.3rem}@media (max-width:640px){.ds-card{padding:1.1rem 1.15rem}.ds-inner{grid-template-columns:minmax(0,1fr)}}"
+    },
+    {
+      "name": "Rail Navigation Item",
+      "kind": "nav",
+      "refersTo": "nav-item",
+      "description": "Transparent warm rail with no footer; muted items, the active one a green-tint pill; groups open by default with a CSS-drawn chevron.",
+      "html": "<nav class=\"ds-rail\"><a class=\"ds-nav-item ds-nav-active\" href=\"#\">Dashboard</a><a class=\"ds-nav-item\" href=\"#\">Portfolio</a><details open class=\"ds-nav-group\" open><summary class=\"ds-nav-item ds-nav-summary\">Analyse</summary><div class=\"ds-nav-menu\"><a class=\"ds-nav-child ds-nav-child-active\" href=\"#\">Cash flow</a><a class=\"ds-nav-child\" href=\"#\">Borrowing</a></div></details></nav>",
+      "css": ".ds-rail{display:flex;flex-direction:column;gap:0.1rem;width:232px;padding:1rem 0.7rem 0.9rem;background:transparent;font-family:var(--font-sans,'Figtree',system-ui,sans-serif)} .ds-nav-item{display:flex;align-items:center;min-height:2.3rem;padding:0.4rem 0.7rem;border-radius:0.6rem;color:var(--muted,#6b6560);font-size:0.9375rem;font-weight:500;line-height:1.3;text-decoration:none;white-space:nowrap;cursor:pointer;list-style:none;transition:background-color .14s ease,color .14s ease} .ds-nav-item:hover{background:var(--hover,#f1eae0);color:var(--txt,#2b2724)} .ds-nav-item:focus-visible{outline:2px solid var(--pri-text,#14613f);outline-offset:2px} .ds-nav-active{background:var(--pri-soft,#e7f2ec);color:var(--pri-ink,#14603e);font-weight:650} .ds-nav-active:hover{background:var(--pri-soft,#e7f2ec);color:var(--pri-ink,#14603e)} .ds-nav-group{width:100%} .ds-nav-summary::-webkit-details-marker{display:none} .ds-nav-summary{color:var(--txt,#2b2724);font-weight:600} .ds-nav-summary::after{content:'';width:0.4rem;height:0.4rem;margin-left:auto;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translate(-0.1rem,-0.1rem);opacity:.6;transition:transform .16s ease} .ds-nav-group[open] .ds-nav-summary::after{transform:rotate(-135deg) translate(-0.15rem,-0.15rem)} .ds-nav-menu{margin:0.1rem 0 0.35rem 0.75rem;padding:0.1rem 0 0.1rem 0.7rem;border-left:1px solid var(--bd,#ede6dc)} .ds-nav-child{display:block;padding:0.35rem 0.55rem;border-radius:0.5rem;color:var(--muted,#6b6560);font-size:0.875rem;line-height:1.35;text-decoration:none} .ds-nav-child:hover{background:var(--hover,#f1eae0);color:var(--txt,#2b2724)} .ds-nav-child-active{color:var(--pri-text,#14613f);font-weight:650}"
+    },
+    {
+      "name": "Verdict Card",
+      "kind": "custom",
+      "refersTo": "section-card",
+      "description": "The dashboard opening card: Deal Check label, title-case verdict word and score chip in the verdict tint, an 8px score track under the heading, one sentence, and one-point-per-line drivers with green / red dots; four stats under a hairline.",
+      "html": "<section class=\"ds-verdict\" data-status=\"ok\"><div class=\"ds-vline\"><span class=\"ds-vlabel\">Deal Check</span><span class=\"ds-vword\">Conditional</span><span class=\"ds-vscore\">57<span class=\"ds-vmax\"> / 100</span></span><div class=\"ds-vtrack\" data-status=\"ok\" role=\"img\" aria-label=\"Deal Check score 57 out of 100\"><span style=\"width:57%\"></span></div><button class=\"ds-vlink\" type=\"button\">Open Deal Check →</button><span class=\"ds-vbasis\">Rental yield covers costs but cash flow is negative by $190 a week.</span></div><ul class=\"ds-vpoints\"><li><span><b>Working for it:</b> Yield 4.6% sits above the suburb median</span></li><li><span>Land value share 71%</span></li><li class=\"ds-against\"><span><b>Working against it:</b> Cash flow -$9,900 a year</span></li><li class=\"ds-against\"><span>Held less than 5 years</span></li></ul><dl class=\"ds-vstats\"><div class=\"ds-vstat\"><dt>Cash flow</dt><dd>-$9,900<span class=\"ds-vunit\"> / yr</span></dd></div><div class=\"ds-vstat\"><dt>Yield</dt><dd>4.6<span class=\"ds-vunit\">%</span></dd></div><div class=\"ds-vstat\"><dt>Gross yield</dt><dd>5.1<span class=\"ds-vunit\">%</span></dd></div><div class=\"ds-vstat\"><dt>Land share</dt><dd>71<span class=\"ds-vunit\">%</span></dd></div></dl></section>",
+      "css": ".ds-verdict{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-areas:\"line drivers\" \"stats stats\";align-items:start;gap:1rem 2.5rem;padding:1.5rem;border:1px solid var(--bd);border-radius:var(--radius-lg);background:var(--card);box-shadow:var(--shadow);font-family:var(--font-sans);color:var(--txt)}.ds-vline{grid-area:line;display:flex;flex-wrap:wrap;align-items:baseline;gap:0.35rem 0.7rem}.ds-vlabel{color:var(--muted);font-size:0.8125rem;font-weight:600}.ds-vword{font-size:1.625rem;font-weight:650;letter-spacing:-0.03em;line-height:1.2;color:var(--txt)}.ds-vword[data-status=\"strong\"]{color:var(--good)}.ds-vword[data-status=\"ok\"]{color:var(--amber)}.ds-vword[data-status=\"watch\"]{color:var(--bad)}.ds-vword[data-status=\"nodata\"]{color:var(--muted)}.ds-vscore{padding:0.12rem 0.5rem;border-radius:0.45rem;background:var(--sunken);color:var(--txt);font-size:0.9375rem;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}.ds-verdict[data-status=\"strong\"] .ds-vscore{background:var(--good-soft);color:var(--good)}.ds-verdict[data-status=\"ok\"] .ds-vscore{background:var(--amber-soft);color:var(--amber)}.ds-verdict[data-status=\"watch\"] .ds-vscore{background:var(--bad-soft);color:var(--bad)}.ds-vmax{opacity:0.65;font-size:0.8125rem;font-weight:500}.ds-vtrack{flex:0 0 100%;height:8px;margin:0.5rem 0 0.1rem;border-radius:var(--radius-pill);background:var(--sunken);overflow:hidden}.ds-vtrack>span{display:block;height:100%;border-radius:inherit;background:var(--amber)}.ds-vtrack[data-status=\"strong\"]>span{background:var(--good)}.ds-vtrack[data-status=\"watch\"]>span{background:var(--bad)}.ds-vlink{order:4;margin-left:auto;padding:0;border:0;background:none;color:var(--pri-text);font-family:var(--font-sans);font-size:0.8125rem;font-weight:650;text-decoration:underline;text-underline-offset:0.18em;white-space:nowrap;cursor:pointer}.ds-vlink:hover{color:var(--pri-dark)}.ds-vlink:focus-visible{outline:2px solid var(--pri-text);outline-offset:2px}.ds-vbasis{order:5;flex:1 1 100%;max-width:62ch;font-size:0.9375rem;line-height:1.5}.ds-vpoints{grid-area:drivers;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0.3rem 1.75rem;margin:0;padding:0;list-style:none}.ds-vpoints li{display:grid;grid-template-columns:0.45rem minmax(0,1fr);gap:0.5rem;color:var(--muted);font-size:0.8125rem;line-height:1.5}.ds-vpoints li::before{content:\"\";width:0.45rem;height:0.45rem;margin-top:0.35rem;border-radius:50%;background:var(--good)}.ds-vpoints li.ds-against{grid-column:2}.ds-vpoints li.ds-against::before{background:var(--bad)}.ds-vpoints b{color:var(--txt);font-weight:600}.ds-vstats{grid-area:stats;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.9rem 1.5rem;margin:0;padding-top:1rem;border-top:1px solid var(--bd)}.ds-vstat{display:grid;row-gap:0.05rem}.ds-vstat dt{color:var(--muted);font-size:0.8125rem;line-height:1.4}.ds-vstat dd{margin:0;font-size:1.5rem;font-weight:650;letter-spacing:-0.03em;line-height:1.25;font-variant-numeric:tabular-nums}.ds-vunit{color:var(--muted);font-size:0.8125rem;font-weight:500;letter-spacing:0}@media (max-width:1240px){.ds-vstats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:640px){.ds-verdict{grid-template-columns:minmax(0,1fr);grid-template-areas:\"line\" \"drivers\" \"stats\";padding:1.15rem 1.15rem 1.25rem}.ds-vpoints{grid-template-columns:minmax(0,1fr)}.ds-vpoints li.ds-against{grid-column:auto}.ds-vword{font-size:1.375rem}.ds-vlink{margin-left:0}.ds-vstat dd{font-size:1.25rem}}"
+    },
+    {
+      "name": "Decision Panel",
+      "kind": "custom",
+      "refersTo": "section-card",
+      "description": "One opening thought per analysis page, placed directly after the page head: a green-tinted panel with plain copy and borderless white stat tiles.",
+      "html": "<section class=\"ds-decision\"><div class=\"ds-decision-copy\"><h2>Borrowing capacity is not the limit</h2><p>Serviceability caps the portfolio about $140,000 below the lender's ceiling; the equity release is what binds.</p></div><div class=\"ds-decision-stats\"><div class=\"ds-decision-stat\"><span>Capacity</span><strong>$1.86m</strong><small>at 6.1% p.a.</small></div><div class=\"ds-decision-stat\"><span>Used</span><strong>$1.42m</strong><small>3 loans</small></div><div class=\"ds-decision-stat\"><span>Headroom</span><strong>$440k</strong><small>serviceability</small></div></div></section>",
+      "css": ".ds-decision{display:grid;grid-template-columns:minmax(15rem,0.9fr) minmax(0,1.5fr);align-items:center;gap:1.25rem;padding:1.15rem 1.3rem;border:1px solid var(--bd,#ede6dc);border-radius:var(--radius-lg,1rem);background:color-mix(in srgb,var(--pri-soft,#e7f2ec) 55%,var(--card,#fff));box-shadow:0 1px 2px rgba(43,39,36,.05),0 6px 18px rgba(43,39,36,.055);font-family:var(--font-sans,'Figtree',system-ui,sans-serif);font-variant-numeric:tabular-nums} .ds-decision-copy{min-width:0} .ds-decision-copy h2{margin:0 0 .3rem;color:var(--txt,#2b2724);font-size:1rem;font-weight:650;letter-spacing:-0.025em} .ds-decision-copy p{max-width:42rem;margin:0;color:var(--muted,#6b6560);font-size:0.8125rem;line-height:1.55} .ds-decision-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.5rem} .ds-decision-stat{display:flex;flex-direction:column;gap:0.15rem;min-width:0;padding:0.6rem 0.7rem;border-color:transparent;border-radius:var(--radius-lg,1rem);background:var(--card,#fff);box-shadow:none} .ds-decision-stat span{color:var(--muted,#6b6560);font-size:0.8125rem;font-weight:600;line-height:1.3} .ds-decision-stat strong{overflow:hidden;color:var(--txt,#2b2724);font-size:clamp(0.875rem,1.05vw,1.0625rem);font-weight:650;letter-spacing:-0.025em;text-overflow:ellipsis;white-space:nowrap} .ds-decision-stat small{color:var(--muted,#6b6560);font-size:0.8125rem;line-height:1.35} @media (max-width:1080px){.ds-decision{grid-template-columns:minmax(0,1fr);gap:0.8rem}} @media (max-width:760px){.ds-decision-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}"
+    },
+    {
+      "name": "Hairline Table",
+      "kind": "custom",
+      "refersTo": "table-head-cell",
+      "description": "13px tabular table, flush inside a card: tinted sticky head, hairline rows, right-aligned numbers, amber totals row.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Year</th><th>Cash flow</th><th>Equity</th></tr></thead><tbody><tr><td>2027</td><td>-$4,820</td><td>$86,400</td></tr><tr><td>2028</td><td>-$3,150</td><td>$121,900</td></tr><tr class=\"ds-table-total\"><td>Total</td><td>-$7,970</td><td>$121,900</td></tr></tbody></table>",
+      "css": ".ds-table{width:100%;border-collapse:separate;border-spacing:0;border:0;font-family:var(--font-sans,'Figtree',system-ui,sans-serif);font-size:0.8125rem;font-variant-numeric:tabular-nums} .ds-table th{position:sticky;top:0;z-index:1;padding:0.6rem 0.75rem;background:var(--sunken,#fbf8f4);color:var(--muted,#6b6560);font-size:0.8125rem;font-weight:650;letter-spacing:0.01em;text-align:right;text-transform:none;white-space:nowrap} .ds-table td{padding:0.6rem 0.75rem;border-bottom:1px solid var(--bd,#ede6dc);color:var(--txt,#2b2724);text-align:right;white-space:nowrap} .ds-table th:first-child,.ds-table td:first-child{text-align:left} .ds-table tbody tr:last-child td{border-bottom:0} .ds-table tbody tr:hover td{background:var(--sunken,#fbf8f4)} .ds-table .ds-table-total td{font-weight:650;background:var(--warn-bg,#fdf0dc)}"
+    },
+    {
+      "name": "Popover",
+      "kind": "custom",
+      "refersTo": "popover",
+      "description": "A white card with a hairline, radius md and the lift shadow, anchored below its trigger. Scenario actions here; the account menu (text size, theme, Sign out) is the right-aligned variant.",
+      "html": "<div class=\"ds-pop-wrap\"><button class=\"ds-trigger\" type=\"button\" aria-expanded=\"true\">Draft<svg class=\"ds-chev\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg></button><div class=\"ds-popover\" role=\"group\" aria-label=\"Scenario actions\"><input class=\"ds-name\" type=\"text\" placeholder=\"Scenario name\" aria-label=\"Scenario name\"><button class=\"ds-primary\" type=\"button\">Save</button><button class=\"ds-secondary\" type=\"button\">Save as new</button><button class=\"ds-secondary\" type=\"button\">Reset</button></div></div>",
+      "css": ".ds-pop-wrap{position:relative;display:inline-block;font-family:var(--font-sans)}.ds-trigger{display:inline-flex;align-items:center;gap:0.3rem;min-height:2.35rem;padding:0.35rem 0.7rem;border:0;border-radius:0.625rem;background:transparent;color:var(--muted);font-family:var(--font-sans);font-size:0.8125rem;font-weight:600;cursor:pointer;transition:background-color 0.14s ease,color 0.14s ease}.ds-trigger:hover{background:var(--hover);color:var(--txt)}.ds-trigger:focus-visible{outline:2px solid var(--pri-text);outline-offset:2px}.ds-chev{width:0.9rem;height:0.9rem;color:var(--muted)}.ds-popover{position:absolute;top:calc(100% + 0.45rem);left:0;z-index:60;display:grid;gap:0.5rem;min-width:min(17rem,80vw);padding:0.75rem;border:1px solid var(--bd);border-radius:var(--radius-md);background:var(--card);box-shadow:var(--shadow-lift)}.ds-popover .ds-primary,.ds-popover .ds-secondary{width:100%}.ds-name{width:100%;min-height:2.4rem;padding:0.45rem 0.65rem;border:1px solid var(--bd-strong);border-radius:0.625rem;background:var(--sunken);color:var(--txt);font-family:var(--font-sans);font-size:0.875rem;font-weight:600;transition:border-color 0.14s ease,box-shadow 0.14s ease}.ds-name:focus{outline:0;border-color:var(--pri-text);box-shadow:var(--ring)}.ds-primary,.ds-secondary,.ds-ghost{display:inline-flex;align-items:center;justify-content:center;min-height:2.4rem;padding:0.45rem 0.85rem;border-radius:var(--radius-sm);font-family:var(--font-sans);font-size:0.875rem;font-weight:600;white-space:nowrap;cursor:pointer;transition:background-color 0.14s ease,color 0.14s ease,border-color 0.14s ease,transform 0.14s cubic-bezier(0.2,0.8,0.3,1)}.ds-primary{border:1px solid var(--pri);background:var(--pri);color:#fff}.ds-primary:hover{background:var(--pri-dark);border-color:var(--pri-dark)}.ds-secondary{border:1px solid var(--bd-strong);background:var(--card);color:var(--txt)}.ds-secondary:hover{border-color:var(--pri-text);color:var(--pri-text)}.ds-ghost{border:1px solid var(--bd-strong);background:var(--card);color:var(--txt);font-size:0.8125rem}.ds-primary:active,.ds-secondary:active,.ds-ghost:active{transform:scale(0.98)}.ds-primary:focus-visible,.ds-secondary:focus-visible,.ds-ghost:focus-visible,.ds-account:focus-visible,.ds-save:focus-visible,.ds-search:focus-visible,.ds-rail-toggle:focus-visible{outline:2px solid var(--pri-text);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Warm Ledger",
+    "overview": "The app is a ledger laid on a warm desk: a soft oat-tinted ground, pure-white sheets set down on it, and every number written in its place with its source beside it. It deliberately refuses the category default — a dense analytics dashboard that shows everything at once in equal weight. Each card carries one idea, says it in a plain sentence, and puts the figure that matters in large tabular numerals.\n\nColour is rationed. Warm ink on white does all the reading; a single action green marks the things you can act on (buttons, links, the active navigation item, keyboard focus) and nothing else; green, red and amber as *verdict* tints say whether a number is positive, negative or conditional. Nothing is decorated: surfaces are flat colours, there are no gradients, no glass and no glows, and depth comes from one soft offset-and-blur shadow under top-level cards. Inside a card there is no second card and no neutral tint — inner groups sit flat, divided by a hairline rule — so a tint always means something: a state, a verdict, a warning.\n\nThe typeface is Figtree (self-hosted, variable weight 300–900, OFL), used at comfortable sizes with a tight 13-to-28px ramp. Labels sit inline with what they name; nothing is uppercase and nothing is tracked out. Icons are drawn — inline SVG in the chrome and templates, CSS-drawn chevrons and bars in the rail — never a typed character standing in for a mark. Motion is almost absent on purpose: one authored press on buttons, 140–200ms colour and disclosure transitions, no entry animation, and reduced-motion honoured.",
+    "keyCharacteristics": [
+      "Warm ground, white cards, flat inner groups with a hairline rule — tint means state",
+      "One action green for things you can act on; separate verdict tints for good / bad / conditional",
+      "Figtree only, tabular numerals everywhere, sentence case everywhere",
+      "Hairline tables with tinted sticky heads that sit flush inside cards",
+      "Inside a card, nothing else is a card and no neutral well appears",
+      "One 64px top bar carries search, the open scenario and the account; the sheet starts right under it",
+      "Sources and dates sit beside evidence; missing data is never shown as zero",
+      "Light and dark themes plus a text-size control, both preserved across every surface"
+    ],
+    "rules": [
+      {
+        "name": "The One Action Colour Rule",
+        "body": "Green fill means \"you can act on this\" — a button, a toggle. Green text means a link or keyboard focus. Green as a *value* colour is the separate Verdict Green; never use Action Green to colour a number, an icon or a decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The No-Second-Palette Rule",
+        "body": "Chart series are read from the chart tokens at draw time (`--chart-ink`, `--chart-good`, `--chart-bad`, `--chart-amber`, `--chart-slate`, `--chart-sand`, grid `--chart-grid`, ticks `--chart-tick`). No chart sets a colour literal; the theme switch recolours every plot.",
+        "section": "colors"
+      },
+      {
+        "name": "The Inline-Label Rule",
+        "body": "No kicker or eyebrow above a heading. A label sits on the same line as the value it names, or directly above it inside the same block, in sentence case at 13px muted. `text-transform` is never uppercase and letter-spacing is never positive on text (the one tracked value, 0.15rem, is the dot mask on hidden dollar fields).",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figure Rule",
+        "body": "Every figure is tabular and set in weight 650; only figures of 24px and larger take the tight −0.03em tracking. Units beside a figure are 13px, weight 500, tracking 0.",
+        "section": "typography"
+      },
+      {
+        "name": "The Plain-Words Rule",
+        "body": "Each card says its one idea in a sentence at 15px, never in a label, and never above its title. Explanatory copy is capped at 62–68ch. Verdict words are written in title case in the app — \"Pass\", \"Conditional\", \"Caution\" — the same words on the dashboard card and the Deal Check banner.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-Surface Rule",
+        "body": "Surfaces are flat colours. No gradients, no backdrop blur, no glow. The older base layer's gradients and blurs are explicitly switched off by the world layer; the one gradient in the system is the translucent sweep on skeleton loading rows.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Inside-a-Card Rule",
+        "body": "Inside a card, nothing else is a card and no neutral tint appears. Inner cards, Deal Check lens cards, plain takeaway notes, market tiles, key-value groups, disclosure groups, stat tiles, property control groups and nested sections lose their border paint, their shadow and their fill; they sit transparent with a hairline rule above. Tints inside a card are reserved for state — the verdict banner, good / warn / bad bands, risk rows, warnings — and for the decision panel, whose white stat tiles sit on its green tint. Wells belong directly on the warm ground.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Lift-On-Hover Rule",
+        "body": "Only a top-level card lifts (border to strong hairline, shadow to lift, 160ms). Elements inside it never do.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Drawn-Mark Rule",
+        "body": "An icon is always drawn — an inline SVG in `currentColor`, or a CSS-drawn chevron, bar or dot — never a typed character such as ×, ▸ or › standing in for a mark. The search, chevron, refresh, close and check / warning / info marks are all SVG, in the chrome and in the templates alike: the property-remove and danger-button marks at 14.4px (0.9rem), the report-dialog, tour and announce closes at 16px (1rem), and the scenario-building checklist's checks at 15.2px (0.95rem). A button whose label changes with state keeps its SVG outside the label's span — the Refresh button writes \"Refreshing…\" into its span and the mark stays.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** put one idea per card: an 18px title, at most one 13px muted line of context, the figure or table, done.",
+      "**Do** use Action Green only on things the user can act on — a primary button, a link, the active navigation item, focus — and the verdict tints only on values and states.",
+      "**Do** write every figure in tabular numerals at weight 650, with its unit at 13px weight 500 beside it, and put the source and as-of date next to the evidence (13px muted note).",
+      "**Do** separate things inside a card with a hairline rule or spacing, and reach for a tint only when it means a state.",
+      "**Do** draw icons as inline SVG in `currentColor` at 0.9–1.5rem (14.4–24px), or as CSS-drawn marks; put global actions in the top bar and anything page-specific in that page's own head.",
+      "**Do** let every new rule read its colours from the tokens, so dark theme and the text-size control keep working; size everything in rem.",
+      "**Do** use full 1px hairline borders on rounded boxes, and let a tint or a leading mark carry emphasis."
+    ],
+    "donts": [
+      "**Don't** use gradients, glass (backdrop blur) or glows on any surface, button or text.",
+      "**Don't** put a shadow, a border, a second radius or a neutral well tint on something that is already inside a card.",
+      "**Don't** place a kicker or eyebrow above a heading, set text uppercase, or track labels out.",
+      "**Don't** use a one-sided accent bar on a rounded box.",
+      "**Don't** use a typed character (×, ▸, ›) as an icon, or add a second bar between the top bar and the sheet.",
+      "**Don't** use a green other than Action Green for actions, or a red / amber for anything that is not a negative or conditional value.",
+      "**Don't** draw a second box around a table inside a card, or let a chart set its own colour literals.",
+      "**Don't** add entry animations, bounces, or motion beyond the 140ms press and the 200ms disclosure.",
+      "**Don't** show missing data as a zero or invent a figure; leave it blank or say it is unknown."
+    ]
+  }
+}

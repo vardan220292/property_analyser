@@ -13,6 +13,7 @@ existing proxy, Supabase Postgres as the database, secrets in `.env`.
 - Schema + seeds apply themselves at every boot (`create_db()` is
   idempotent), so deploys are just: sync code, restart service.
 
+
 ## 1. Server prep
 
 ```bash

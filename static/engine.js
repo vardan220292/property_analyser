@@ -2213,7 +2213,7 @@
     }
     const totalEquity = props.reduce((s, p) => s + Math.max(0, num(p.equityReleased, 0)), 0);
     if (inputs.pporValue > 0 && totalEquity > inputs.pporValue * 0.8) {
-      warnings.push(`Equity release of $${Math.round(totalEquity).toLocaleString()} is more than 80% of your PPOR value ($${Math.round(inputs.pporValue).toLocaleString()}) — lenders cap total lending against a home near 80% LVR; check with your bank.`);
+      warnings.push(`Equity release of $${Math.round(totalEquity).toLocaleString()} is more than 80% of the client's PPOR value ($${Math.round(inputs.pporValue).toLocaleString()}) — lenders cap total lending against a home near 80% LVR; check with the lender.`);
     }
 
     const properties = props.map((p, i) => ({

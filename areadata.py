@@ -2,7 +2,7 @@
 """
 Area data API — suburbs, comparable sales, bank rates.
 
-Reference data the investor can edit in-app:
+Reference data the buyer's agent can edit in-app:
   - suburbs:   per-suburb stats (median price, median rents by bedroom,
                vacancy, 5-yr growth, supply pressure) with per-field sources
   - comps:     manually-entered comparable sales, per scenario

@@ -4,7 +4,9 @@ Authentication — same pattern as gk_crm's erp/auth.py, kept simpler.
 
 - Local HS256 JWTs (PyJWT), 30-day expiry, Bearer tokens.
 - Passwords hashed with werkzeug pbkdf2 (never stored in plain text).
-- Single role: any registered user sees only their own scenarios.
+- BA-only sign-up: every registered user is a buyer's agent who sees only
+  their own scenarios. 'client' accounts exist only to receive shared
+  proposals through the portal (OTP login or a BA invitation).
 - Registration is open — this is a trusted-circle tool. If you expose it
   beyond your LAN, put it behind HTTPS and reconsider.
 
@@ -33,11 +35,6 @@ otp_bp = Blueprint("otp", __name__, url_prefix="/api/otp")
 SECRET = None
 TOKEN_TTL_DAYS = 30
 MAX_EMAIL = 120
-
-ROLES = {"investor", "ba", "client"}
-# Self-registration may pick these; 'client' accounts are only created via
-# OTP login or a BA invitation — never open registration.
-OPEN_ROLES = {"investor", "ba"}
 
 OTP_TTL_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5
@@ -114,7 +111,7 @@ def require_role(*roles):
     return decorator
 
 
-def _create_user(email, password, display_name="", role="investor"):
+def _create_user(email, password, display_name="", role="ba"):
     """Insert a user. Clients get an unusable random password (OTP only)."""
     uid = db.db().execute(
         "INSERT INTO users (email, password_hash, display_name, role) VALUES (?, ?, ?, ?)",
@@ -151,7 +148,6 @@ def register():
     email = (body.get("email") or "").strip().lower()
     password = body.get("password") or ""
     display_name = (body.get("displayName") or "").strip()[:80]
-    role = body.get("role") or "investor"
 
     if "@" not in email or len(email) > MAX_EMAIL or " " in email:
         return jsonify({"ok": False, "error": "enter a valid email address",
@@ -159,21 +155,12 @@ def register():
     if len(password) < 8:
         return jsonify({"ok": False, "error": "password must be at least 8 characters",
                         "fields": {"password": "too short"}}), 400
-    if role not in OPEN_ROLES:
-        return jsonify({"ok": False, "error": "role must be investor or ba"}), 400
     if db.db().fetch_one("SELECT id FROM users WHERE email = ?", (email,)):
         return jsonify({"ok": False, "error": "an account with that email already exists"}), 409
 
-    user = _create_user(email, password, display_name, role=role)
-    # Onboarding answers (optional) — generic prefs so new wizard questions
-    # need no schema change.
-    for key, raw in (("goal", body.get("goal")), ("ownedCount", body.get("ownedCount"))):
-        value = str(raw or "").strip()[:60]
-        if value:
-            db.db().execute(
-                "INSERT INTO user_prefs (user_id, key, value) VALUES (?, ?, ?) "
-                "ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
-                (user["id"], key, value))
+    # Any role/goal/ownedCount in the body is ignored: cached older bundles
+    # still post them, and every sign-up is a buyer's agent.
+    user = _create_user(email, password, display_name)
     return jsonify({"ok": True, "data": _user_payload(user)}), 201
 
 

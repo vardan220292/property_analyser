@@ -152,6 +152,10 @@ def create_portfolio():
                                               (raw.get("label") or scenario["name"])[:MAX_TITLE],
                                               expires)
         _log_event(pid, g.user["id"], "shared", "Shared as a portfolio item")
+        # Portfolio shares tag each untagged property for this client too.
+        db.db().execute(
+            "UPDATE scenarios SET client_user_id = ? WHERE id = ? AND user_id = ? "
+            "AND client_user_id IS NULL", (client["id"], scenario["id"], g.user["id"]))
         try:
             s_inputs = json.loads(scenario["inputs_json"])
         except ValueError:

@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Property Analyser — QLD Investment Property</title>
+  <title>Property Analyser — investment property analysis</title>
   <script>
     /* Apply saved theme/scale before first paint to avoid a flash. */
     try {
@@ -30,72 +30,87 @@
       </a>
 
       <nav id="nav" aria-label="Main navigation">
-        <a data-target="overview" class="active nav-primary">Dashboard</a>
-        <a data-target="portfolio" class="nav-primary">Portfolio</a>
-        <details class="nav-group">
+        <a href="#section-overview" data-target="overview" class="active nav-primary" aria-current="page">Dashboard</a>
+        <details class="nav-group" open>
           <summary>Analyse</summary>
           <div class="nav-menu">
-            <a data-target="inputs">Investment inputs</a>
-            <a data-target="cashflow">Cash flow</a>
-            <a data-target="projections">Projections</a>
-            <a data-target="exit">Exit &amp; CGT</a>
-            <a data-target="borrowing">Borrowing capacity</a>
-            <a data-target="actuals">Actuals</a>
+            <a href="#section-inputs" data-target="inputs">Investment inputs</a>
+            <a href="#section-cashflow" data-target="cashflow">Cash flow</a>
+            <a href="#section-projections" data-target="projections">Projections</a>
+            <a href="#section-exit" data-target="exit">Exit &amp; CGT</a>
+            <a href="#section-borrowing" data-target="borrowing">Borrowing capacity</a>
+            <a href="#section-actuals" data-target="actuals">Actuals</a>
           </div>
         </details>
-        <details class="nav-group">
+        <details class="nav-group" open>
           <summary>Research</summary>
           <div class="nav-menu">
-            <a data-target="property">Property intelligence</a>
-            <a data-target="area">Area &amp; suburb</a>
-            <a data-target="dealcheck">Deal check</a>
-            <a data-target="location">Location IQ</a>
-            <a data-target="heatmaps">Heat maps</a>
-            <a data-target="markets">Markets</a>
-            <a data-target="tools">Tools</a>
+            <a href="#section-property" data-target="property">Property intelligence</a>
+            <a href="#section-area" data-target="area">Area &amp; suburb</a>
+            <a href="#section-dealcheck" data-target="dealcheck">Deal check</a>
+            <a href="#section-location" data-target="location">Location IQ</a>
+            <a href="#section-heatmaps" data-target="heatmaps">Heat maps</a>
+            <a href="#section-markets" data-target="markets">Markets</a>
+            <a href="#section-tools" data-target="tools">Tools</a>
           </div>
         </details>
-        <details class="nav-group">
+        <details class="nav-group" open>
           <summary>Manage</summary>
           <div class="nav-menu">
-            <a data-target="scenarios">Scenarios &amp; reports</a>
-            <a data-target="workspace" id="nav-workspace" class="hidden">Client workspace</a>
+            <a href="#section-scenarios" data-target="scenarios">Scenarios &amp; reports</a>
+            <a href="#section-clients" data-target="clients" id="nav-clients">Clients</a>
+            <a href="#section-workspace" data-target="workspace" id="nav-workspace">Client workspace</a>
           </div>
         </details>
       </nav>
 
-      <div class="navbar-right">
-        <div class="ui-controls" title="Text size and theme">
-          <button id="btn-scale-down" class="icon-btn" title="Smaller text">A&minus;</button>
-          <span id="scale-label" class="scale-label">100%</span>
-          <button id="btn-scale-up" class="icon-btn" title="Larger text">A+</button>
-          <button id="btn-theme" class="icon-btn" title="Switch light / dark theme">
-            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          </button>
+      <div class="navbar-center">
+        <button id="command-open" class="command-open" type="button" title="Search pages and scenarios (⌘K)" aria-label="Quick search"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Quick search</span> <kbd>⌘ K</kbd></button>
+        <div class="scenario-group">
+          <select id="scenario-select" aria-label="Open scenario"><option value="">— unsaved draft —</option></select>
+          <div class="popover-wrap">
+            <button id="save-state" class="save-state" type="button" data-popover="scenario-menu" aria-haspopup="true" aria-expanded="false"><span class="save-state-text">Draft</span><svg class="icon chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div id="scenario-menu" class="popover hidden" role="group" aria-label="Scenario actions">
+              <input type="text" autocomplete="off" id="scenario-name" class="scenario-name" placeholder="Scenario name" aria-label="Scenario name" data-field="scenarioName">
+              <button id="btn-save" class="primary" type="button">Save</button>
+              <button id="btn-save-as" type="button">Save as new</button>
+              <button id="btn-reset" type="button">Reset</button>
+            </div>
+          </div>
         </div>
-        <span id="user-avatar" class="avatar hidden">?</span>
-        <span id="user-chip" class="user-name hidden"></span>
-        <button id="btn-logout" class="btn-ghost hidden">Sign out</button>
+      </div>
+
+      <div class="navbar-right">
+        <button id="dash-scenarios" class="btn-ghost" type="button">Compare</button>
+        <button id="dash-add" class="primary" type="button">+ Add property</button>
+        <div class="popover-wrap">
+          <button id="user-menu-btn" class="user-menu-btn hidden" type="button" data-popover="user-menu" aria-haspopup="true" aria-expanded="false" aria-label="Account and display">
+            <span id="user-avatar" class="avatar hidden">?</span>
+            <span id="user-chip" class="user-name hidden"></span>
+            <svg class="icon chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </button>
+          <div id="user-menu" class="popover popover-right hidden">
+            <div class="ui-controls" title="Text size and theme">
+              <button id="btn-scale-down" class="icon-btn" title="Smaller text">A&minus;</button>
+              <span id="scale-label" class="scale-label">100%</span>
+              <button id="btn-scale-up" class="icon-btn" title="Larger text">A+</button>
+              <button id="btn-theme" class="icon-btn" title="Switch light / dark theme">
+                <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              </button>
+            </div>
+            <button id="btn-logout" class="btn-ghost hidden">Sign out</button>
+          </div>
+        </div>
       </div>
     </header>
 
-    <div class="subbar">
-      <h1 id="page-title">Dashboard</h1>
-      <div class="topbar-actions">
-        <button id="command-open" class="secondary command-open" type="button" title="Search pages and scenarios (⌘K)">⌕ <span>Quick search</span> <kbd>⌘ K</kbd></button>
-        <select id="scenario-select"><option value="">— unsaved draft —</option></select>
-        <input type="text" autocomplete="off" id="scenario-name" class="scenario-name" placeholder="Scenario name" data-field="scenarioName">
-        <button id="btn-save" class="primary">Save</button>
-        <button id="btn-save-as">Save as new</button>
-        <button id="btn-reset">Reset</button>
-      </div>
-    </div>
+    <h1 id="page-title" class="sr-only">Dashboard</h1>
 
     <div id="announce" class="announce hidden">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
       <span id="announce-text">Live government property data is in the <b>Property</b> tab — available layers depend on the address and state.</span>
-      <button id="announce-close" class="icon-btn" title="Dismiss">&times;</button>
+      <button id="announce-close" class="icon-btn" title="Dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
 
     <main class="main">
@@ -103,36 +118,38 @@
 
       <!-- ==================== DASHBOARD ==================== -->
       <section id="section-overview" class="section-page active dashboard-v2">
-        <div class="dash-head dashboard-v2-head">
+        <header class="dash-head">
           <div class="dash-heading-copy">
-            <div class="dash-eyebrow">PROPERTY WEALTH WORKSPACE</div>
-            <h1 class="dash-title">Your portfolio, at a glance.</h1>
-            <div class="dash-sub">A clear view of your current investment scenario, cash flow and long-term position.</div>
+            <h1 class="dash-title" id="dash-title">Dashboard</h1>
+            <p class="dash-sub" id="dash-sub"></p>
           </div>
-          <div class="dashboard-hero-metrics" id="dashboard-hero-metrics" aria-label="Portfolio highlights"></div>
           <div class="dash-actions">
-            <span class="snapshot-context" id="portfolio-snapshot-context">Current scenario</span>
-            <button id="dash-refresh" class="secondary" title="Refresh dashboard">↻ Refresh</button>
-            <button id="dash-scenarios" class="secondary">Compare scenarios</button>
-            <button id="dash-add" class="primary">+ Add property</button>
+            <button id="dash-refresh" class="secondary" type="button" title="Reload saved properties and figures"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg><span class="refresh-label">Refresh</span></button>
+            <button id="dash-compare" class="secondary" type="button">Compare</button>
           </div>
+        </header>
+
+        <section class="dash-verdict" id="dashboard-hero-metrics" aria-label="Open deal result"></section>
+
+        <div class="dash-work">
+          <section class="section dash-attention" id="dashboard-attention" aria-labelledby="dash-attention-title">
+            <div class="section-head-row"><div><h2 id="dash-attention-title">Needs attention</h2></div><span class="hint" id="dashboard-health" aria-live="polite"></span></div>
+            <div id="portfolio-alerts" class="attention-list"></div>
+          </section>
+          <section class="section dash-resume" aria-labelledby="dash-resume-title">
+            <div class="section-head-row"><div><h2 id="dash-resume-title">Pick up where you left off</h2></div><button id="dash-resume-all" class="link-btn" type="button" data-go="scenarios" hidden></button></div>
+            <ul id="dash-resume" class="resume-list"></ul>
+          </section>
         </div>
 
-        <div class="dashboard-context-strip">
-          <span class="dashboard-live-dot"></span>
-          <span>Scenario view</span>
-          <span class="dashboard-context-separator">·</span>
-          <span>Figures are projections based on your current inputs, not confirmed owned-asset balances.</span>
-        </div>
-
-        <div class="portfolio-snapshot dashboard-v2-kpis">
-          <div class="section-head-row"><div><div class="dash-eyebrow">FINANCIAL SNAPSHOT</div><h2>Investment position</h2><div class="hint">Key numbers for the scenario currently loaded in the analyser.</div></div></div>
+        <section class="portfolio-snapshot" aria-labelledby="portfolio-kpis-title">
+          <div class="section-head-row"><div><h2 id="portfolio-kpis-title">Where this scenario stands</h2><p class="hint" id="portfolio-snapshot-context"></p></div></div>
           <div class="portfolio-kpi-grid" id="portfolio-kpis"></div>
-        </div>
+        </section>
 
         <section class="dashboard-property-showcase">
           <div class="dashboard-showcase-heading">
-            <div><div class="dash-eyebrow">YOUR REAL ESTATE</div><h2>Properties in your portfolio</h2><p class="hint">Your home and investment properties, together in one view.</p></div>
+            <div><h2>Properties in this scenario</h2><p class="hint">The client's home and investment properties, at the values entered.</p></div>
             <span class="dashboard-property-count" id="dashboard-property-count"></span>
           </div>
           <div class="dashboard-property-gallery" id="dashboard-property-gallery"></div>
@@ -140,81 +157,94 @@
 
         <div class="dashboard-v2-grid">
           <div class="section dashboard-primary-panel">
-            <div class="section-head-row dashboard-chart-heading"><div><div class="dash-eyebrow">LONG-TERM OUTLOOK</div><h2>Property value, debt &amp; equity</h2><div class="hint">Projected portfolio position over your selected hold period.</div></div><label class="dashboard-period-control" for="dashboard-period">View <select id="dashboard-period" aria-label="Projection period"><option value="5">5 years</option><option value="10">10 years</option><option value="15">15 years</option><option value="20" selected>20 years</option></select></label></div>
+            <div class="section-head-row dashboard-chart-heading"><div><h2>Property value, debt &amp; equity</h2><div class="hint">Purchased investment properties only, over the selected hold period. The client's home is not included.</div></div><label class="dashboard-period-control" for="dashboard-period">View <select id="dashboard-period" aria-label="Projection period"><option value="5">5 years</option><option value="10">10 years</option><option value="15">15 years</option><option value="20" selected>20 years</option></select></label></div>
             <div class="chart-box dashboard-main-chart"><canvas id="chart-ov-equity"></canvas></div>
           </div>
           <div class="section dashboard-side-panel">
-            <div class="section-head-row"><div><div class="dash-eyebrow">PROPERTY BREAKDOWN</div><h2>Performance by property</h2><div class="hint">Year-one after-tax cash flow and gross yield.</div></div></div>
+            <div class="section-head-row"><div><h2>Performance by property</h2><div class="hint">Year-one after-tax cash flow and gross yield, for every property in this scenario.</div></div></div>
             <div id="portfolio-performance" class="portfolio-performance"></div>
-            <div class="dashboard-health" id="dashboard-health" aria-live="polite"></div>
-            <div class="dashboard-warning-block"><div class="insight-heading"><h3>Things to review</h3><span class="hint">Model checks</span></div><div id="portfolio-alerts" class="portfolio-alerts"></div></div>
           </div>
         </div>
 
-
-
         <section class="dashboard-market-intelligence section">
-          <div class="section-head-row"><div><div class="dash-eyebrow">LIVE PROPERTY RESEARCH</div><h2>Market &amp; property intelligence</h2><div class="hint">Government and open-data information for the selected investment suburb. Address-level facts are shown separately from suburb estimates.</div></div><button class="secondary" id="dash-property-intel">Open property intelligence</button></div>
+          <div class="section-head-row"><div><h2>Market &amp; property intelligence</h2><div class="hint">Government and open-data information for the selected investment suburb. Address-level facts are shown separately from suburb estimates.</div></div><button class="secondary" id="dash-property-intel" type="button">Open property intelligence</button></div>
           <div id="dashboard-market-intel" class="dashboard-market-grid"><div class="empty-note">Add a located property address to load available land and market information.</div></div>
           <div class="dashboard-data-footnote">Sources and update dates are shown with each dataset. Suburb medians are market context, not an individual property's valuation or rent appraisal.</div>
         </section>
 
         <div class="dashboard-visual-grid">
           <div class="section dashboard-visual-card cash-visual">
-            <div class="section-head-row"><div><div class="dash-eyebrow">CASH FLOW</div><h2>Annual cash required</h2><div class="hint">After-tax cash contribution by year. Positive bars need funding; negative bars indicate surplus.</div></div></div>
+            <div class="section-head-row"><div><h2>Annual cash required</h2><div class="hint">After-tax cash contribution by year. Positive bars need funding; negative bars indicate surplus.</div></div></div>
             <div class="chart-box half-height"><canvas id="chart-ov-cash"></canvas></div>
           </div>
           <div class="section dashboard-visual-card allocation-visual">
-            <div class="section-head-row"><div><div class="dash-eyebrow">PORTFOLIO MIX</div><h2>Portfolio property mix</h2><div class="hint">Share of total property assets, including your PPOR when entered.</div></div></div>
+            <div class="section-head-row"><div><h2>Property mix</h2><div class="hint">Share of total property assets, including the client's PPOR when entered.</div></div></div>
             <div class="chart-box half-height"><canvas id="chart-ov-allocation"></canvas></div>
           </div>
           <div class="section dashboard-visual-card sale-visual">
-            <div class="section-head-row"><div><div class="dash-eyebrow">EXIT OUTLOOK</div><h2>Estimated sale proceeds</h2><div class="hint">Sale price less selling costs, CGT and outstanding loans.</div></div></div>
+            <div class="section-head-row"><div><h2>Estimated sale proceeds</h2><div class="hint">Sale price less selling costs, CGT and outstanding loans.</div></div></div>
             <div class="chart-box half-height"><canvas id="chart-ov-cum"></canvas></div>
           </div>
         </div>
 
         <div class="dashboard-lower-grid">
           <div class="section dashboard-table-panel">
-            <div class="section-head-row"><div><div class="dash-eyebrow">INVESTMENT DETAIL</div><h2>Property breakdown</h2><div class="hint">Purchase price, rent, loan exposure and projected returns.</div></div></div>
+            <div class="section-head-row"><div><h2>Property breakdown</h2><div class="hint">Purchase price, rent, loan exposure and projected returns.</div></div></div>
             <div class="table-wrap"><table id="overview-props"></table></div>
           </div>
           <div class="section dashboard-research-panel">
-            <div class="section-head-row"><div><div class="dash-eyebrow">RESEARCH LIBRARY</div><h2>Recently analysed</h2><div class="hint">Saved property opportunities.</div></div><button id="dash-add-inline" class="secondary">+ Add</button></div>
+            <div class="section-head-row"><div><h2>Properties you&rsquo;ve found</h2><div class="hint">Filter by client or stage. Source notes stay private to you.</div></div><button id="dash-add-inline" class="secondary" type="button">+ Add</button></div>
+            <div class="dash-filters" id="dash-filters" role="search" aria-label="Filter properties">
+              <input type="search" id="dash-filter-q" placeholder="Search address, name or source" aria-label="Search properties" autocomplete="off">
+              <select id="dash-filter-client" aria-label="Filter by client"><option value="">All clients</option><option value="none">Unassigned</option></select>
+              <select id="dash-filter-stage" aria-label="Filter by stage"><option value="">All stages</option><option value="considering">Considering</option><option value="under_offer">Under offer</option><option value="purchased">Purchased</option></select>
+              <button type="button" class="link-btn" id="dash-filter-clear">Clear</button>
+            </div>
             <div id="dash-focus" class="dash-focus" aria-label="Focus slot"></div>
             <div id="dash-activity" class="activity-list"></div>
             <div id="dash-props" class="dashboard-research-list"></div>
+            <p class="dash-showing" id="dash-showing"></p>
           </div>
         </div>
-
         <div class="dashboard-secondary-details">
           <details>
-            <summary>Explore more analysis — growth, annual cash required and sale proceeds</summary>
+            <summary>Growth scenarios compared — 3%, 5% and 7% capital growth, all other assumptions unchanged</summary>
             <div class="dashboard-detail-content">
               <div class="section"><h2>Growth scenarios</h2><div class="hint">Compare 3%, 5% and 7% capital growth with all other assumptions unchanged.</div><div class="table-wrap"><table id="growth-table"></table></div></div>
 
             </div>
           </details>
         </div>
-        <div id="dash-stats" class="dashboard-legacy-stats" aria-hidden="true"></div>
-        <div class="dashboard-legacy-chart"><canvas id="chart-dash-scores"></canvas></div>
       </section>
 
       <!-- ==================== INPUTS ==================== -->
       <section id="section-inputs" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">INVESTMENT WORKSPACE</div><h1 class="page-title">Investment assumptions</h1><div class="page-description">Build and refine your property scenario. Portfolio settings, property-specific assumptions and advanced controls remain available below.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Investment assumptions</h1><p class="page-description">Build and refine the deal for this client. Client settings, property-specific assumptions and advanced controls remain available below.</p></div></div>
         <div id="input-guide" class="input-guide" aria-label="Investment setup progress"></div>
         <div id="prop-tabs" class="prop-tabs"></div>
+
+        <!-- Deal details: BA-private columns on the scenario row. Plain
+             controls, never data-field — inputs are copied verbatim into
+             client share snapshots. -->
+        <div class="section deal-details" aria-labelledby="deal-details-title">
+          <div class="section-head-row"><div><h2 id="deal-details-title">Deal details</h2><div class="hint">Who the property is for and where it came from. Private — never shown to clients (the scenario name becomes the proposal title).</div></div></div>
+          <div class="grid-form">
+            <div class="field"><label for="scenario-client">Client</label>
+              <select id="scenario-client"><option value="">— unassigned (deal pool) —</option></select></div>
+            <div class="field"><label for="scenario-source">Source / from whom <span class="unit">private, max 300 chars</span></label>
+              <input type="text" id="scenario-source" maxlength="300" autocomplete="off" placeholder="e.g. Sarah @ Ray White — off-market, vendor wants 30 days"></div>
+          </div>
+        </div>
 
         <!-- Portfolio pane: settings shared across the whole portfolio -->
         <div class="prop-page active" id="prop-page-portfolio">
           <div class="section">
-            <h2>Portfolio</h2>
-            <div class="hint">Shared across every property: ownership, incomes and how long you model the whole portfolio.</div>
+            <h2>Client &amp; holdings</h2>
+            <div class="hint">Shared across every property in this deal: the client's ownership, incomes and hold period.</div>
             <div class="grid-form">
               <div class="field"><label>Suburb <span class="unit">drives the area report</span></label>
                 <select id="suburb-select"><option value="0">— not set —</option></select></div>
-              <div class="field"><label>Hold portfolio for <span class="unit">yrs</span></label>
+              <div class="field"><label>Hold for <span class="unit">yrs</span></label>
                 <input type="number" data-field="projectionYears"></div>
               <div class="field"><label>State <span class="unit">duty + land tax</span></label>
                 <select data-field="state">
@@ -237,7 +267,7 @@
                   <option value="sole">Sole</option>
                   <option value="joint_50_50">Joint (50/50)</option>
                 </select></div>
-              <div class="field"><label>Your taxable income <span class="unit">$</span></label>
+              <div class="field"><label>Client's taxable income <span class="unit">$</span></label>
                 <div class="masked-wrap">
                   <input type="number" inputmode="numeric" data-numeric data-masked autocomplete="off" data-field="owner1TaxableIncome">
                   <button type="button" class="mask-toggle" aria-label="Show or hide value">
@@ -250,7 +280,7 @@
 
           <div class="section">
             <h2>Advanced — portfolio &amp; tax</h2>
-            <div class="hint">Negative gearing, land tax and CGT are assessed on YOU, across all properties together.</div>
+            <div class="hint">Negative gearing, land tax and CGT are assessed on the client, across all properties together.</div>
             <details class="advanced">
               <summary>Ownership, income &amp; land tax</summary>
               <div class="grid-form">
@@ -292,10 +322,10 @@
         <!-- PPOR pane: the home the equity release is drawn against -->
         <div class="prop-page" id="prop-page-ppor">
           <div class="section">
-            <h2>PPOR — your home</h2>
+            <h2>PPOR — the client's home</h2>
             <div class="hint">The property the top-up loan sits against. Each investment property draws its own slice of equity — those draws are set on the property's own tab.</div>
             <div class="grid-form">
-              <div class="field addr-field"><label>PPOR address <span class="unit">your home</span></label>
+              <div class="field addr-field"><label>PPOR address <span class="unit">client's home</span></label>
                 <input type="text" autocomplete="off" id="ppor-address-input" data-field="pporAddress" placeholder="12 Smith St, Brisbane">
                 <div id="ppor-addr-dropdown" class="addr-dropdown hidden"></div>
                 <div class="addr-matched hidden" id="ppor-address-matched"></div></div>
@@ -309,7 +339,7 @@
           <div class="section">
             <h2>Advanced — PPOR loan &amp; equity release</h2>
             <div class="hint">
-              The equity released against your home funds the deposits and costs. Its interest is a
+              The equity released against the client's home funds the deposits and costs. Its interest is a
               real cost AND tax-deductible where the borrowed money was used for the investments.
             </div>
             <div class="grid-form">
@@ -329,12 +359,12 @@
               <div class="field"><label>Deductible share of equity loan <span class="unit">%</span></label>
                 <input type="number" step="1" data-field="equityLoanPurposePercent" data-pct></div>
             </div>
-            <div class="source-note">PPOR's repayments and running costs show in the Cash Flow view under "PPOR (your home)".</div>
+            <div class="source-note">PPOR's repayments and running costs show in the Cash Flow view under "PPOR (client's home)".</div>
           </div>
 
           <div class="section">
             <h2>Advanced — PPOR running costs</h2>
-            <div class="hint">Your home's own yearly costs, shown in the PPOR cash flow view. Grown with the portfolio expense rate.</div>
+            <div class="hint">The home's own yearly costs, shown in the PPOR cash flow view. Grown with the portfolio expense rate.</div>
             <details class="advanced">
               <summary>Running costs (annual)</summary>
               <div class="grid-form">
@@ -532,7 +562,7 @@
 
       <!-- ==================== PROPERTY INTELLIGENCE ==================== -->
       <section id="section-property" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">PROPERTY INTELLIGENCE</div><h1 class="page-title">Understand the property</h1><div class="page-description">Explore parcel boundaries, planning context and available hazard layers. Government data availability varies by location; review source notes before relying on a layer.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Understand the property</h1><p class="page-description">Explore parcel boundaries, planning context and available hazard layers. Government data availability varies by location; review source notes before relying on a layer.</p></div></div>
         <div id="prop-tabs-intel" class="prop-tabs" aria-label="Investment properties"></div>
         <div class="section">
           <h2>Property map</h2>
@@ -582,7 +612,7 @@
 
       <!-- ==================== AREA REPORT ==================== -->
       <section id="section-area" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">MARKET INTELLIGENCE</div><h1 class="page-title">Area &amp; suburb research</h1><div class="page-description">Assess the selected suburb using available reference data, investment-score factors, comparable sales, rental evidence and due-diligence prompts.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Area &amp; suburb research</h1><p class="page-description">Assess the selected suburb using available reference data, investment-score factors, comparable sales, rental evidence and due-diligence prompts.</p></div></div>
         <div class="section">
           <h2>Suburb snapshot</h2>
           <div class="hint">Reference data for the suburb you selected in Inputs. Sources and as-of dates shown under each stat.</div>
@@ -657,7 +687,7 @@
 
         <div class="section">
           <h2>Risk checklist</h2>
-          <div class="hint">Buyer due-diligence prompts from your inputs and suburb data. ✓ fine · ⚠ needs attention · · no data — verify manually before purchase.</div>
+          <div class="hint">Buyer due-diligence prompts from your inputs and suburb data. Each row is marked fine, needs attention, or no data — verify manually before purchase.</div>
           <div id="risk-list"></div>
         </div>
 
@@ -702,11 +732,17 @@
             <div style="margin-top:10px"><button id="btn-add-suburb">Add suburb</button></div>
           </details>
         </div>
+        <div class="section">
+          <h2>Suburb side-by-side</h2>
+          <div class="hint">Tick two or three of your saved suburbs to compare them.</div>
+          <div id="sb-picker" class="chip-row"></div>
+          <div class="table-wrap"><table id="sb-table"></table></div>
+        </div>
       </section>
 
       <!-- ==================== DEAL CHECK ==================== -->
       <section id="section-dealcheck" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">DEAL CHECK</div><h1 class="page-title">Deal check</h1><div class="page-description">Three lenses, one verdict: the area scored against every SA2 in Australia (2021 Census), your deal numbers scored against the linked suburb, and local evidence — comparables, days on market and the ABS price series.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Deal check</h1><p class="page-description">Three lenses, one verdict: the area scored against every SA2 in Australia (2021 Census), your deal numbers scored against the linked suburb, and local evidence — comparables, days on market and the ABS price series.</p></div></div>
         <div class="section" style="margin-bottom:0">
           <button id="btn-dc-suburb-ai">AI suburb evidence</button>
           <button id="btn-dc-signals" style="margin-left:8px">Area signals (AI)</button>
@@ -718,7 +754,7 @@
 
       <!-- ==================== CASH FLOW ==================== -->
       <section id="section-cashflow" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">FINANCIAL ANALYTICS</div><h1 class="page-title">Cash flow analysis</h1><div class="page-description">Review annual operating costs and portfolio cash flow, with the selected property and year controlling the detail below.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Cash flow analysis</h1><p class="page-description">Review annual operating costs and portfolio cash flow, with the selected property and year controlling the detail below.</p></div></div>
         <div class="section">
           <h2>Year detail <select id="cf-prop" style="margin-left:8px"></select> <select id="cf-year" style="margin-left:8px"></select></h2>
           <div class="hint" id="cf-subtitle"></div>
@@ -742,7 +778,7 @@
 
       <!-- ==================== PROJECTIONS ==================== -->
       <section id="section-projections" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">FINANCIAL ANALYTICS</div><h1 class="page-title">Long-term projections</h1><div class="page-description">Track projected property value, debt, equity, rental income and expenses across the selected holding period.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Long-term projections</h1><p class="page-description">Track projected property value, debt, equity, rental income and expenses across the selected holding period.</p></div></div>
         <div class="section">
           <h2>Year-by-year projection <select id="proj-prop" style="margin-left:8px"></select></h2>
           <div class="hint">Highlighted row = interest-only period ends and P&amp;I repayments begin.</div>
@@ -763,7 +799,7 @@
 
       <!-- ==================== EXIT / CGT ==================== -->
       <section id="section-exit" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">FINANCIAL ANALYTICS</div><h1 class="page-title">Exit strategy &amp; capital gains</h1><div class="page-description">Review estimated sale proceeds, selling costs, cost base and the capital gains tax working for the selected property.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Exit strategy &amp; capital gains</h1><p class="page-description">Review estimated sale proceeds, selling costs, cost base and the capital gains tax working for the selected property.</p></div></div>
         <div class="section">
           <h2>Sale <select id="exit-prop" style="margin-left:8px"></select></h2>
           <div id="exit-cards" class="cards"></div>
@@ -784,7 +820,7 @@
 
       <!-- ==================== BORROWING ==================== -->
       <section id="section-borrowing" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">FINANCIAL ANALYTICS</div><h1 class="page-title">Borrowing capacity</h1><div class="page-description">Explore indicative serviceability using your household income, expenses, debts, rental shading and assessment buffer.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Borrowing capacity</h1><p class="page-description">Explore indicative serviceability using the client's household income, expenses, debts, rental shading and assessment buffer.</p></div></div>
         <div class="section">
           <h2>Your serviceability inputs</h2>
           <div class="hint">Bank-style assessment: all loans assessed as P&amp;I at rate + buffer, rent shaded.</div>
@@ -818,7 +854,7 @@
 
       <!-- ==================== SCENARIOS ==================== -->
       <section id="section-scenarios" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">PORTFOLIO DECISIONS</div><h1 class="page-title">Scenarios &amp; comparisons</h1><div class="page-description">Review saved investment cases side by side and compare the financial outcomes using consistent assumptions.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Scenarios &amp; comparisons</h1><p class="page-description">Review saved investment cases side by side and compare the financial outcomes using consistent assumptions.</p></div></div>
         <div class="section">
           <h2>Saved scenarios</h2>
           <div class="hint">Everything below is yours — scenarios, comparables, actuals and suburbs. Take a JSON backup any time.</div>
@@ -849,7 +885,7 @@
 
       <!-- ==================== ACTUALS (portfolio tracking) =========== -->
       <section id="section-actuals" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">PORTFOLIO TRACKING</div><h1 class="page-title">Actual performance</h1><div class="page-description">Record real rental and expense outcomes, then compare actual results with the scenario projection.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Actual performance</h1><p class="page-description">Record real rental and expense outcomes, then compare actual results with the scenario projection.</p></div></div>
         <div class="section">
           <h2>Record actuals</h2>
           <div class="hint" id="actuals-hint">What actually happened each period. Saving the same period + property again updates it.</div>
@@ -877,7 +913,7 @@
 
       <!-- ==================== BA WORKSPACE (buyer's agents only) ==== -->
       <section id="section-workspace" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">BUYER'S AGENT WORKSPACE</div><h1 class="page-title">Client workspace</h1><div class="page-description">Manage your brand, clients and shared property proposals from one place. Client access and proposal permissions remain unchanged.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Client workspace</h1><p class="page-description">Manage your brand and the property proposals you share. Clients live on the Clients page.</p></div></div>
         <div class="section">
           <h2>Branding &amp; plan</h2>
           <div class="hint">Branding shows on every client portal you share. Trial holds 3 active proposals; Pro is unlimited.</div>
@@ -901,18 +937,6 @@
             <span id="ws-plan-msg" class="source-note"></span>
             <label class="check-field"><input type="checkbox" id="ws-alerts"> Email me client activity</label>
           </div>
-        </div>
-
-        <div class="section">
-          <h2>Clients</h2>
-          <div class="hint">Clients you share property proposals with. They sign in with an emailed code — no passwords.</div>
-          <div class="grid-form" id="ws-client-form">
-            <div class="field"><label>Name</label><input type="text" autocomplete="off" id="ws-client-name" placeholder="Jane Smith"></div>
-            <div class="field"><label>Email</label><input type="email" id="ws-client-email" placeholder="jane@example.com"></div>
-            <div class="field"><label>Phone <span class="unit">optional</span></label><input type="text" autocomplete="off" id="ws-client-phone"></div>
-            <div class="field"><label>&nbsp;</label><button id="ws-add-client" class="primary">Add client</button></div>
-          </div>
-          <div class="table-wrap"><table id="ws-clients"></table></div>
         </div>
 
         <div class="section">
@@ -978,44 +1002,29 @@
         </div>
       </section>
 
-      <!-- ==================== PORTFOLIO ==================== -->
-      <section id="section-portfolio" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">MY PORTFOLIO</div><h1 class="page-title">Where you stand</h1><div class="page-description">Everything you own, owe and could borrow against — aggregated across your purchased properties, with the next 15 years projected.</div></div></div>
-        <div class="pfo-whatif-row">
-          <label class="pfo-whatif" title="Include considering and under-offer properties in the totals above as if they completed">
-            <input type="checkbox" id="pfo-whatif"><span class="pfo-whatif-switch" aria-hidden="true"></span>
-            <span>What-if: include prospective properties in the totals</span>
-          </label>
-        </div>
-        <div class="section">
-          <div class="cards" id="pfo-stats"></div>
-        </div>
-        <div class="section">
-          <h2>Net worth — now and the next 15 years</h2>
-          <div class="hint" id="pfo-chart-hint">Today's position, then every purchased property projected together.</div>
-          <div class="chart-box"><canvas id="pfo-chart"></canvas></div>
-        </div>
-        <div class="section">
-          <h2>Own &amp; owe</h2>
-          <div class="hint" id="pfo-table-hint">Year-one figures for each purchased property, from its saved scenario.</div>
-          <div class="table-wrap"><table id="pfo-table"></table></div>
-        </div>
-        <div class="section">
-          <h2>Pipeline</h2>
-          <div class="hint">Move a property through considering → under offer → purchased. Purchased properties join the totals above.</div>
-          <div id="pfo-pipeline" class="pfo-pipeline"></div>
-        </div>
-        <div class="section">
-          <h2>Suburb side-by-side</h2>
-          <div class="hint">Tick two or three of your saved suburbs to compare them. Save suburbs on this page first.</div>
-          <div id="sb-picker" class="chip-row"></div>
-          <div class="table-wrap"><table id="sb-table"></table></div>
+      <!-- ==================== CLIENTS (BA-owned CRM) ================ -->
+      <section id="section-clients" class="section-page">
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Clients</h1><p class="page-description">Every client in one place: add them here, pick one, and see their deals, every proposal you have shared and what they have done with it.</p></div></div>
+        <div class="clients-layout">
+          <aside class="clients-side" aria-label="Add and pick a client">
+            <div class="field"><label>Name</label><input type="text" autocomplete="off" id="cl-add-name" placeholder="Jane Smith" maxlength="80"></div>
+            <div class="field"><label>Email</label><input type="email" id="cl-add-email" placeholder="jane@example.com" autocomplete="off"></div>
+            <div class="field"><label>Phone <span class="unit">optional</span></label><input type="text" autocomplete="off" id="cl-add-phone" maxlength="40"></div>
+            <button id="cl-add" class="primary" type="button">Add client</button>
+            <div class="source-note">Clients open their proposal with an emailed code — no passwords.</div>
+            <div class="field cl-search-field"><label class="sr-only" for="cl-search">Search clients</label>
+              <input type="search" id="cl-search" placeholder="Search clients" autocomplete="off"></div>
+            <ul id="cl-list" class="cl-list" role="listbox" aria-label="Clients"></ul>
+          </aside>
+          <div id="cl-detail" class="clients-detail" aria-live="polite"></div>
         </div>
       </section>
 
+      <!-- ==================== PORTFOLIO (retired: BA-only deal list lives on the dashboard) ==================== -->
+
       <!-- ==================== LOCATION IQ ==================== -->
       <section id="section-location" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">LOCATION IQ</div><h1 class="page-title">Map search</h1><div class="page-description">Hazards, planning zones, boundaries and infrastructure from government open data — layers toggle on the map. Victorian and Queensland layers are live; more states as their feeds are verified.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Map search</h1><p class="page-description">Hazards, planning zones, boundaries and infrastructure from government open data — layers toggle on the map. Victorian and Queensland layers are live; more states as their feeds are verified.</p></div></div>
         <div class="lq-wrap">
           <div class="lq-side">
             <div class="field"><label>Search address, suburb or postcode</label>
@@ -1037,7 +1046,7 @@
 
       <!-- ==================== HEAT MAPS ==================== -->
       <section id="section-heatmaps" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">HEAT MAPS</div><h1 class="page-title">Every community, at a glance</h1><div class="page-description">2021 Census by SA2, Australia-wide — tenure, stress, work, age and demand signals. Pick a metric, pan anywhere.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Every community, at a glance</h1><p class="page-description">2021 Census by SA2, Australia-wide — tenure, stress, work, age and demand signals. Pick a metric, pan anywhere.</p></div></div>
         <div class="section">
           <div id="hm-groups"></div>
           <div id="hm-address-row" style="margin-top:10px">
@@ -1058,7 +1067,7 @@
 
       <!-- ==================== MARKETS ==================== -->
       <section id="section-markets" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">MARKETS</div><h1 class="page-title">Australia by state</h1><div class="page-description">Macro indicators from ABS releases. State rankings update per metric.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Australia by state</h1><p class="page-description">Macro indicators from ABS releases. State rankings update per metric.</p></div></div>
         <div class="section">
           <div style="margin-bottom:10px">
             <button id="btn-mk-ai">Refresh with AI</button>
@@ -1087,7 +1096,7 @@
 
       <!-- ==================== TOOLS ==================== -->
       <section id="section-tools" class="section-page">
-        <div class="page-intro"><div class="page-intro-copy"><div class="page-eyebrow">PROPERTY TOOLS</div><h1 class="page-title">Quick calculators</h1><div class="page-description">Stand-alone versions of the modelling you use inside the analyser — no scenario needed.</div></div></div>
+        <div class="page-head"><div class="page-head-copy"><h1 class="page-title">Quick calculators</h1><p class="page-description">Stand-alone versions of the modelling you use inside the analyser — no scenario needed.</p></div></div>
         <div class="section">
           <h2>Rental yield</h2>
           <div class="grid-form">
@@ -1136,16 +1145,16 @@
     </main>
 
     <footer class="app-foot">
-      <span>AUD &middot; estimates only, not financial or tax advice &middot; rates: QRO &amp; ATO (Nov 2026) &middot; property data: Queensland Government open data</span>
+      <span>AUD &middot; estimates only, not financial or tax advice &middot; rates: QRO &amp; ATO (Nov 2026) &middot; property data: state government open data</span>
       <span class="app-foot-credit">© 2026 Property Analyser <span aria-hidden="true">·</span> Developed by <strong>RV Enterprise</strong></span>
     </footer>
   </div>
 
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <div id="command-palette" class="command-palette hidden" role="dialog" aria-modal="true" aria-label="Search and quick actions">
     <div class="command-panel">
-      <div class="command-search"><span>⌕</span><input id="command-search-input" type="search" autocomplete="off" placeholder="Search pages, properties and scenarios…"><kbd>ESC</kbd></div>
+      <div class="command-search"><span><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span><input id="command-search-input" type="search" autocomplete="off" placeholder="Search pages, properties and scenarios…"><kbd>ESC</kbd></div>
       <div class="command-results" id="command-results"></div>
       <div class="command-footer"><span>↑ ↓ to navigate</span><span><kbd>↵</kbd> to open</span><span><kbd>⌘ K</kbd> quick search</span></div>
     </div>
@@ -1154,8 +1163,8 @@
   <div id="report-dialog" class="report-dialog hidden" role="dialog" aria-modal="true" aria-label="Choose report sections">
     <div class="report-dialog-panel">
       <div class="report-dialog-head">
-        <div><div class="dash-eyebrow">CLIENT REPORT</div><h2>Choose report sections</h2></div>
-        <button id="report-dialog-x" class="icon-btn" title="Close">&times;</button>
+        <div><h2>Choose report sections</h2></div>
+        <button id="report-dialog-x" class="icon-btn" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="hint">Tick the sections to include in the PDF. Sections with no data are skipped automatically.</div>
       <div id="report-dialog-groups"></div>
@@ -1173,7 +1182,7 @@
   <div id="tour" class="tour hidden" data-step="0">
     <div id="tour-tip" class="tour-tip"></div>
     <div id="tour-card" class="tour-card">
-      <button id="tour-close" class="icon-btn tour-x" title="Close">&times;</button>
+      <button id="tour-close" class="icon-btn tour-x" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <h3 id="tour-title"></h3>
       <p id="tour-body"></p>
       <div class="tour-foot">
@@ -1187,31 +1196,12 @@
   <div id="login-overlay" class="login-overlay hidden">
     <div class="login-card">
       <h2>Property Analyser</h2>
-      <p class="hint">Sign in to see your scenarios. Each person's scenarios are private to them.
+      <p class="hint">Sign in to see your properties and client proposals. Each agency's deals are private to them.
         <a href="/welcome">What is this?</a></p>
       <div class="field"><label>Email</label>
         <input type="email" id="auth-email" autocomplete="email"></div>
       <div class="field"><label>Password <span class="unit">min 8 chars</span></label>
         <input type="password" id="auth-password" autocomplete="current-password"></div>
-      <div class="field check-field"><label for="auth-ba">Buyer's agent account (Workspace + client sharing)</label>
-        <input type="checkbox" id="auth-ba"></div>
-      <div class="grid-form" id="auth-onboarding">
-        <div class="field"><label>What's your goal?</label>
-          <select id="auth-goal">
-            <option value="">— optional —</option>
-            <option>Buy my first home</option>
-            <option>Upgrade my PPOR</option>
-            <option>Buy an investment</option>
-            <option>Grow my portfolio</option>
-            <option>Learn for now</option>
-          </select></div>
-        <div class="field"><label>Properties owned today</label>
-          <select id="auth-owned">
-            <option value="">— optional —</option>
-            <option value="0">0</option><option value="1">1</option><option value="2">2</option>
-            <option value="3">3</option><option value="4">4</option><option value="5+">5+</option>
-          </select></div>
-      </div>
       <div class="login-actions">
         <button id="btn-login" class="primary">Sign in</button>
         <button id="btn-register">Create account</button>

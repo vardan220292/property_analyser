@@ -67,5 +67,10 @@ node tests/test_engine.js                   # engine maths suite
 - Transient AI research (listingCheck/areaSignals) rides presentation
   shares in `snapshot_json.extras` (whitelisted keys) and is stripped from
   model inputs on the portal side (`delete state.inputs.extras`).
+- BA-only product: every sign-up is a buyer's agent; `client` accounts only
+  receive shares. Private deal columns (`scenarios.source_notes`,
+  `client_user_id`) must never be copied into `inputs_json` — share
+  snapshots copy `inputs_json` verbatim — so their inputs are plain
+  controls (`#scenario-source`), never `data-field`.
 - Schema migrations use the PRAGMA `table_info` + guarded ALTER pattern in
   `db.ensure_schema` (see ba_profiles contact columns).

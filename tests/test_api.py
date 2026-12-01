@@ -1004,9 +1004,9 @@ check("v3 update accepted", r.status_code == 200, r.get_json())
 import ratelimit  # noqa: E402
 ratelimit.reset()
 
-check("register returns default role investor",
+check("register returns default role ba",
       c.post("/api/auth/register", json={"email": "inv@test.com",
-              "password": "password123"}).get_json()["data"]["role"] == "investor")
+              "password": "password123"}).get_json()["data"]["role"] == "ba")
 r = c.post("/api/scenarios", headers=H1, json={"name": "Bad state", "inputs": {
     "state": "ZZ", "properties": [{"purchasePrice": 500000}]}})
 check("unknown state ZZ rejected by validator", r.status_code == 400)
@@ -1014,21 +1014,29 @@ r = c.post("/api/scenarios", headers=H1, json={"name": "NSW ok", "inputs": {
     "state": "NSW", "properties": [{"purchasePrice": 500000}]}})
 check("NSW state accepted", r.status_code == 201, r.get_json())
 r = c.post("/api/auth/register", json={"email": "ba@test.com", "password": "password123",
-                                       "displayName": "Agent A", "role": "ba"})
-check("register accepts role ba", r.status_code == 201 and r.get_json()["data"]["role"] == "ba")
+                                       "displayName": "Agent A"})
+check("second account registers as ba", r.status_code == 201 and r.get_json()["data"]["role"] == "ba")
 BA = {"Authorization": "Bearer " + r.get_json()["data"]["token"]}
-r = c.post("/api/auth/register", json={"email": "cli@test.com", "password": "password123",
-                                       "role": "client"})
-check("open registration refuses role client", r.status_code == 400)
+r = c.post("/api/auth/register", json={"email": "ignored@test.com", "password": "password123",
+                                       "role": "client", "goal": "Grow my portfolio"})
+check("register ignores role/goal from older bundles", r.status_code == 201
+      and r.get_json()["data"]["role"] == "ba", r.get_json())
+check("onboarding prefs are no longer written",
+      not db.db().fetch_all(
+          "SELECT key FROM user_prefs WHERE user_id = "
+          "(SELECT id FROM users WHERE email = 'ignored@test.com')"))
 r = c.get("/api/auth/me", headers=BA)
 check("me returns role", r.get_json()["data"]["role"] == "ba")
 
-INV = {"Authorization": "Bearer " + c.post("/api/auth/register",
-       json={"email": "inv2@test.com", "password": "password123"}).get_json()["data"]["token"]}
-check("investor blocked from presentations",
-      c.post("/api/presentations", headers=INV,
+# Clients (portal recipients) are the only non-BA accounts; they must be
+# kept out of every BA endpoint.
+import auth as auth_mod  # noqa: E402
+_cu, _ = auth_mod.create_client_user("cli@test.com", "Cli")
+CL0 = {"Authorization": "Bearer " + auth_mod.make_token(_cu)}
+check("client blocked from presentations",
+      c.post("/api/presentations", headers=CL0,
              json={"scenarioId": 1, "clientEmail": "x@y.com"}).status_code == 403)
-check("investor blocked from clients", c.get("/api/clients", headers=INV).status_code == 403)
+check("client blocked from clients", c.get("/api/clients", headers=CL0).status_code == 403)
 check("anonymous blocked from portal list",
       c.get("/api/portal/presentations").status_code == 401)
 
@@ -1056,6 +1064,152 @@ check("resolve issues a client JWT", RD["token"] and RD["me"]["role"] == "client
 check("resolve carries snapshot",
       RD["presentation"]["snapshot"]["properties"][0]["purchasePrice"] == 675000)
 CL = {"Authorization": "Bearer " + RD["token"]}
+
+# BA-only fields on a property: the private "source / from whom" note and
+# the client tag. Both are columns, so they must never ride inputs_json into
+# the share snapshot, the portal payloads or the report context.
+import json  # noqa: E402
+import report as _report  # noqa: E402
+BA_ID = c.get("/api/auth/me", headers=BA).get_json()["data"]["id"]
+r = c.post("/api/clients", headers=BA, json={"email": "tagged@client.com", "name": "Tagged Cli"})
+check("BA creates a client for tagging", r.status_code == 201, r.get_json())
+TAG_CID = r.get_json()["data"]["id"]
+r = c.post("/api/scenarios", headers=BA, json={
+    "name": "Sourced deal", "sourceNotes": "SECRET-SOURCE-7f3a (Sarah @ Ray White)",
+    "clientId": TAG_CID, "inputs": {"properties": [{"purchasePrice": 700000, "weeklyRent": 600}]}})
+check("create stores source + client tag", r.status_code == 201
+      and r.get_json()["data"]["sourceNotes"].startswith("SECRET-SOURCE-7f3a")
+      and r.get_json()["data"]["clientId"] == TAG_CID, r.get_json())
+SRC_SID = r.get_json()["data"]["id"]
+r = c.post("/api/scenarios", headers=BA, json={
+    "name": "Bad tag", "clientId": 999999, "inputs": {"properties": [{"purchasePrice": 1}]}})
+check("client tag must be one of the BA's clients", r.status_code == 400, r.get_json())
+r = c.post("/api/scenarios", headers=H1, json={
+    "name": "Steal tag", "clientId": TAG_CID, "inputs": {"properties": [{"purchasePrice": 1}]}})
+check("another BA cannot use this BA's client tag", r.status_code == 400, r.get_json())
+check("get returns source + client tag",
+      c.get(f"/api/scenarios/{SRC_SID}", headers=BA).get_json()["data"]["clientId"] == TAG_CID)
+check("list carries source + client tag",
+      any(i["id"] == SRC_SID and i["sourceNotes"].startswith("SECRET-SOURCE-7f3a")
+          and i["clientId"] == TAG_CID
+          for i in c.get("/api/scenarios", headers=BA).get_json()["data"]))
+r = c.patch(f"/api/scenarios/{SRC_SID}/source", headers=BA, json={"sourceNotes": "x" * 500})
+check("patch source truncates to 300",
+      r.status_code == 200 and len(r.get_json()["data"]["sourceNotes"]) == 300)
+r = c.patch(f"/api/scenarios/{SRC_SID}/source", headers=BA, json={"sourceNotes": "SECRET-SOURCE-7f3a"})
+check("patch source stores", r.get_json()["data"]["sourceNotes"] == "SECRET-SOURCE-7f3a")
+r = c.patch(f"/api/scenarios/{SRC_SID}/client", headers=BA, json={"clientId": None})
+check("patch client clears with null",
+      r.status_code == 200 and r.get_json()["data"]["clientId"] is None)
+r = c.patch(f"/api/scenarios/{SRC_SID}/client", headers=BA, json={"clientId": 999999})
+check("patch client rejects an unknown client", r.status_code == 400, r.get_json())
+r = c.patch(f"/api/scenarios/{SRC_SID}/client", headers=BA, json={"clientId": TAG_CID})
+check("patch client sets tag", r.get_json()["data"]["clientId"] == TAG_CID)
+check("patch source cross-owner 404",
+      c.patch(f"/api/scenarios/{SRC_SID}/source", headers=H1, json={}).status_code == 404)
+check("patch client cross-owner 404",
+      c.patch(f"/api/scenarios/{SRC_SID}/client", headers=H1, json={"clientId": None}).status_code == 404)
+r = c.put(f"/api/scenarios/{SRC_SID}", headers=BA, json={
+    "name": "Sourced deal renamed", "inputs": {"properties": [{"purchasePrice": 710000, "weeklyRent": 600}]}})
+check("PUT without source/client keys keeps stored values",
+      r.get_json()["data"]["sourceNotes"] == "SECRET-SOURCE-7f3a"
+      and r.get_json()["data"]["clientId"] == TAG_CID, r.get_json())
+r = c.post(f"/api/scenarios/{SRC_SID}/duplicate", headers=BA)
+check("duplicate copies source + client tag",
+      r.get_json()["data"]["sourceNotes"] == "SECRET-SOURCE-7f3a"
+      and r.get_json()["data"]["clientId"] == TAG_CID)
+check("export includes source + client tag",
+      any(s["id"] == SRC_SID and s["sourceNotes"] == "SECRET-SOURCE-7f3a"
+          and s["clientId"] == TAG_CID
+          for s in c.get("/api/scenarios/export", headers=BA).get_json()["data"]["scenarios"]))
+
+# Sharing the deal: snapshot, portal payloads and report context must not
+# carry the private note or the tag; an untagged deal becomes tagged.
+r = c.post("/api/presentations", headers=BA, json={
+    "scenarioId": SRC_SID, "clientEmail": "tagged@client.com", "clientName": "Tagged Cli"})
+check("share created for the sourced deal", r.status_code == 201, r.get_json())
+SPD = r.get_json()["data"]
+_snap = db.db().fetch_one(
+    "SELECT snapshot_json FROM presentations WHERE id = ?", (SPD["id"],))["snapshot_json"]
+check("source/tag never in stored snapshot",
+      "SECRET-SOURCE" not in _snap and "sourceNotes" not in _snap and "clientId" not in _snap)
+r = c.get(f"/api/portal/resolve/{SPD['shareToken']}")
+_RD = json.dumps(r.get_json())
+check("source/tag never in resolve payload",
+      "SECRET-SOURCE" not in _RD and "sourceNotes" not in _RD)
+TCL = {"Authorization": "Bearer " + r.get_json()["data"]["token"]}
+r = c.get(f"/api/portal/presentation/{SPD['id']}", headers=TCL)
+_PJ = json.dumps(r.get_json())
+check("source/tag never in client presentation JSON",
+      "SECRET-SOURCE" not in _PJ and "sourceNotes" not in _PJ)
+_ctx = _report.context_for_scenario(SRC_SID, BA_ID)
+_html = _report.build_report_html({"title": "t", "years": []}, _ctx)
+_CJ = json.dumps(_ctx, default=str)
+check("source/tag never in report context or html",
+      "SECRET-SOURCE" not in _CJ and "sourceNotes" not in _CJ and "SECRET-SOURCE" not in _html)
+r = c.post("/api/scenarios", headers=BA, json={"name": "Untagged deal", "inputs": {
+    "properties": [{"purchasePrice": 500000, "weeklyRent": 450}]}})
+UNTAGGED = r.get_json()["data"]["id"]
+r = c.post("/api/presentations", headers=BA, json={
+    "scenarioId": UNTAGGED, "clientEmail": "tagged@client.com"})
+check("sharing tags an untagged deal with the client", r.status_code == 201
+      and c.get(f"/api/scenarios/{UNTAGGED}", headers=BA).get_json()["data"]["clientId"] == TAG_CID,
+      r.get_json())
+# Keep the later trial-cap test's "0 active presentations" assumption intact.
+for _pid in (SPD["id"], r.get_json()["data"]["id"]):
+    c.post(f"/api/presentations/{_pid}/revoke", headers=BA)
+
+# Client detail: one read with the client's deals, proposals + events and a
+# merged activity timeline; rename/archive on PUT.
+r = c.post("/api/clients", headers=BA, json={"email": "detail@client.com", "name": "Detail Cli",
+                                             "phone": "0400 111 222"})
+DET_CID = r.get_json()["data"]["id"]
+r = c.post("/api/scenarios", headers=BA, json={"name": "Detagged A", "sourceNotes": "SECRET-DET-1",
+                                               "clientId": DET_CID,
+                                               "inputs": {"properties": [{"purchasePrice": 600000, "weeklyRent": 500}]}})
+DET_S1 = r.get_json()["data"]["id"]
+r = c.post("/api/scenarios", headers=BA, json={"name": "Detagged B", "clientId": DET_CID,
+                                               "inputs": {"properties": [{"purchasePrice": 610000}]}})
+DET_S2 = r.get_json()["data"]["id"]
+r = c.post("/api/presentations", headers=BA, json={"scenarioId": DET_S1, "clientEmail": "detail@client.com",
+                                                   "clientName": "Detail Cli", "title": "Detagged proposal"})
+DET_PD = r.get_json()["data"]
+r = c.get(f"/api/portal/resolve/{DET_PD['shareToken']}")
+DCL = {"Authorization": "Bearer " + r.get_json()["data"]["token"]}
+c.post(f"/api/portal/presentation/{DET_PD['id']}/comment", headers=DCL,
+       json={"body": "Is the rent estimate conservative?"})
+c.post(f"/api/portal/presentation/{DET_PD['id']}/approve", headers=DCL, json={})
+r = c.get(f"/api/clients/{DET_CID}", headers=BA)
+D = r.get_json()["data"]
+check("client detail returns exactly the tagged deals", r.status_code == 200
+      and {d["id"] for d in D["deals"]} == {DET_S1, DET_S2}
+      and all("sourceNotes" in d for d in D["deals"]), D.get("deals"))
+check("client detail carries contact + proposals with events",
+      D["client"]["phone"] == "0400 111 222" and D["client"]["notes"] == ""
+      and len(D["presentations"]) == 1
+      and {"comment", "approved"} <= {e["type"] for e in D["presentations"][0]["events"]},
+      D.get("presentations"))
+_acts = [a["type"] for a in D["activity"]]
+_ats = [a["at"] for a in D["activity"]]
+check("client activity is newest-first and includes the question",
+      "comment" in _acts and "approved" in _acts
+      and [a["body"] for a in D["activity"] if a["type"] == "comment"] == ["Is the rent estimate conservative?"]
+      and _ats == sorted(_ats, reverse=True), D.get("activity"))
+check("client detail never carries the private source note into proposals/activity",
+      all("SECRET-DET" not in json.dumps(p) for p in D["presentations"] + D["activity"]))
+check("another BA cannot read this client", c.get(f"/api/clients/{DET_CID}", headers=H1).status_code == 404)
+r = c.put(f"/api/clients/{DET_CID}", headers=BA,
+          json={"name": "Renamed Cli", "notes": "Prefers units", "status": "archived"})
+check("client rename + notes + archive", r.status_code == 200
+      and r.get_json()["data"]["name"] == "Renamed Cli"
+      and r.get_json()["data"]["status"] == "archived"
+      and r.get_json()["data"]["notes"] == "Prefers units", r.get_json())
+check("rename reached the client's user row",
+      db.db().fetch_one("SELECT display_name FROM users WHERE id = ?", (DET_CID,))["display_name"]
+      == "Renamed Cli")
+r = c.put(f"/api/clients/{DET_CID}", headers=BA, json={"status": "active"})
+check("client restore", r.get_json()["data"]["status"] == "active")
+c.post(f"/api/presentations/{DET_PD['id']}/revoke", headers=BA)  # trial-cap assumption
 
 r = c.put(f"/api/portal/presentation/{PD['id']}/adjustments", headers=CL, json={
     "inputs": {"properties": [{"purchasePrice": 650000, "weeklyRent": 725}]}})
@@ -1163,8 +1317,8 @@ check("deleted actual gone",
       c.delete(f"/api/actuals/{aid}", headers=H1).status_code == 404)
 
 # Branding + plan
-check("investor blocked from branding",
-      c.get("/api/branding", headers=H1).status_code == 403)
+check("client blocked from branding",
+      c.get("/api/branding", headers=CL0).status_code == 403)
 r = c.put("/api/branding", headers=BA, json={
     "businessName": "Smith Property Buyers", "accentColor": "#0ea5e9",
     "tagline": "Independent advice, data first",
@@ -1248,13 +1402,13 @@ check("email endpoint accepts current token",
 r = c.post(f"/api/presentations/{EPID}/email", headers=BA, json={
     "shareToken": "WRONGTOKEN", "email": "x@y.com"})
 check("stale/wrong token refused", r.status_code == 400)
-check("investor blocked from emailing",
-      c.post(f"/api/presentations/{EPID}/email", headers=H1,
+check("client blocked from emailing",
+      c.post(f"/api/presentations/{EPID}/email", headers=CL0,
              json={"shareToken": ETOK, "email": "x@y.com"}).status_code == 403)
 
 # Logo upload + landing page + buyerType
-check("investor blocked from logo upload",
-      c.post("/api/branding/logo", headers=H1).status_code == 403)
+check("client blocked from logo upload",
+      c.post("/api/branding/logo", headers=CL0).status_code == 403)
 r = c.post("/api/branding/logo", headers=BA)
 check("logo upload needs storage config/file",
       r.status_code == 400, r.get_json())
@@ -1278,11 +1432,11 @@ PF_SID1 = c.post("/api/scenarios", headers=BA, json={"name": "Ipswich house", "i
 PF_SID2 = c.post("/api/scenarios", headers=BA, json={"name": "Logan townhouse", "inputs": {
     "properties": [{"purchasePrice": 480000, "weeklyRent": 450}]}}).get_json()["data"]["id"]
 
-check("investor blocked from portfolio create",
-      c.post("/api/portfolios", headers=H1, json={
+check("client blocked from portfolio create",
+      c.post("/api/portfolios", headers=CL0, json={
           "clientEmail": "x@y.com", "items": [{"scenarioId": PF_SID1}]}).status_code == 403)
-check("investor blocked from portfolio list",
-      c.get("/api/portfolios", headers=H1).status_code == 403)
+check("client blocked from portfolio list",
+      c.get("/api/portfolios", headers=CL0).status_code == 403)
 
 r = c.post("/api/portfolios", headers=BA, json={
     "clientEmail": "sam@client.com", "clientName": "Sam",
@@ -1328,6 +1482,8 @@ PRD = r.get_json()["data"]
 check("resolve returns portfolio, not single presentation", "portfolio" in PRD)
 check("portfolio resolve issues a client JWT",
       PRD["token"] and PRD["me"]["email"] == "sam@client.com")
+check("portfolio resolve carries no private scenario columns",
+      "sourceNotes" not in json.dumps(PRD) and "clientId" not in json.dumps(PRD))
 check("portfolio resolve lists both items",
       len(PRD["portfolio"]["items"]) == 2)
 check("portfolio resolve carries branding",
@@ -1444,8 +1600,8 @@ DOC_SID = c.post("/api/scenarios", headers=BA, json={"name": "Doc prop", "inputs
 
 check("401 uploading without token",
       c.post(f"/api/scenarios/{DOC_SID}/attachments").status_code == 401)
-check("investor cannot upload",
-      c.post(f"/api/scenarios/{DOC_SID}/attachments", headers=H1, data={
+check("client cannot upload",
+      c.post(f"/api/scenarios/{DOC_SID}/attachments", headers=CL0, data={
           "file": (io.BytesIO(b"x"), "x.pdf", "application/pdf")}).status_code == 403)
 check("other BA's scenario 404s",
       c.post(f"/api/scenarios/{DOC_SID}/attachments", headers=OTHER_BA, data={
@@ -1591,7 +1747,7 @@ check("cross-owner patch 404",
               json={"status": "purchased"}).status_code == 404)
 check("patch to purchased", c.patch(f"/api/scenarios/{P1}/status", headers=BA,
                                     json={"status": "purchased"}).status_code == 200)
-check("investor sees only their own scenarios (no cross-user leak)",
+check("accounts are isolated (no cross-user leak)",
       all(i["name"] != "Owned prop" and i["name"] != "Wishlist prop"
           for i in c.get("/api/scenarios/portfolio", headers=H1).get_json()["data"]))
 check("401 on portfolio without token",
@@ -1616,16 +1772,6 @@ check("markets national stats present",
       and MKT["national"]["renters"]["value"] > 0)
 check("markets has all 8 states", len(MKT["states"]) == 8)
 
-# Onboarding prefs persisted at registration
-c.post("/api/auth/register", json={"email": "onb@x.com", "password": "password123",
-                                   "goal": "Grow my portfolio", "ownedCount": "2"})
-prefs = db.db().fetch_all(
-    "SELECT key, value FROM user_prefs WHERE user_id = ("
-    " SELECT id FROM users WHERE email = 'onb@x.com')")
-check("onboarding answers stored",
-      {p["key"]: p["value"] for p in prefs} ==
-      {"goal": "Grow my portfolio", "ownedCount": "2"}, prefs)
-
 # ---------------------------------------------------------------------------
 # Alerts toggle, full data export
 # ---------------------------------------------------------------------------
@@ -1638,8 +1784,8 @@ check("alerts toggle on",
              json={"enabled": True}).get_json()["data"]["enabled"] is True)
 check("alerts state persists",
       c.get("/api/presentations/alerts", headers=BA).get_json()["data"]["enabled"] is True)
-check("investor blocked from alerts",
-      c.post("/api/presentations/alerts", headers=H1, json={"enabled": True}).status_code == 403)
+check("client blocked from alerts",
+      c.post("/api/presentations/alerts", headers=CL0, json={"enabled": True}).status_code == 403)
 
 check("401 on export without token", c.get("/api/scenarios/export").status_code == 401)
 r = c.get("/api/scenarios/export", headers=BA)
@@ -2060,7 +2206,7 @@ _area._cache = {key: {"data": None} for key in _area.DATASETS}
 r = c.get("/api/admin/data-status", headers=BA)
 check("admin data-status for BA", r.status_code == 200
       and any(d["dataset"].startswith("Census") for d in r.get_json()["data"]["datasets"]))
-r = c.get("/api/admin/data-status", headers=H1)
+r = c.get("/api/admin/data-status", headers=CL0)
 check("403 without ba role: /api/admin/data-status", r.status_code == 403)
 
 # Postgres only: the Supabase pooler drops idle sessions, so the app must

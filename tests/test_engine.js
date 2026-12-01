@@ -407,17 +407,17 @@ check('pporValue coerces from string', niPpor.pporValue, 850000);
 
 const pporOk = E.calculateAll(E.normalizeInputs({ pporValue: 900000, equityReleased: 200000 }));
 checkTrue('no PPOR LVR warning within 80%',
-  !pporOk.warnings.some((w) => w.includes('80% of your PPOR')),
+  !pporOk.warnings.some((w) => w.includes("80% of the client's PPOR")),
   pporOk.warnings.join(' | '));
 
 const pporOver = E.calculateAll(E.normalizeInputs({ pporValue: 900000, equityReleased: 800000 }));
 checkTrue('PPOR LVR warning above 80%',
-  pporOver.warnings.some((w) => w.includes('80% of your PPOR')),
+  pporOver.warnings.some((w) => w.includes("80% of the client's PPOR")),
   pporOver.warnings.join(' | '));
 
 const pporNoValue = E.calculateAll(E.normalizeInputs({ pporValue: 0, equityReleased: 800000 }));
 checkTrue('no PPOR LVR warning when value unknown',
-  !pporNoValue.warnings.some((w) => w.includes('80% of your PPOR')),
+  !pporNoValue.warnings.some((w) => w.includes("80% of the client's PPOR")),
   pporNoValue.warnings.join(' | '));
 
 // =====================================================================

@@ -108,7 +108,9 @@ def context_for_scenario(scenario_id, ba_user_id):
     except (ValueError, TypeError):
         inputs = {}
     return {
-        "scenario": dict(row),
+        # Allow-listed: private scenario columns (source_notes, client tag)
+        # must never reach a client-facing context.
+        "scenario": {k: row[k] for k in ("id", "name", "address", "created_at")},
         "inputs": inputs,
         "comps": _comps_for(scenario_id),
         "rentals": _rentals_for(scenario_id),

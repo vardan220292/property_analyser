@@ -58,9 +58,67 @@
     localStorage.setItem(draftKey(), JSON.stringify({
       v: 3,
       savedAt: Date.now(),
+      savedInputs: null,
+      savedMeta: null,
       scenarioId: state.scenarioId,
       inputs: state.inputs,
     }));
+  }
+
+  // "Edited" means the inputs — or the private deal details (client tag,
+  // source note) — differ from the copy last saved or opened.
+  function dealMeta() {
+    const src = $('#scenario-source'), cli = $('#scenario-client');
+    return JSON.stringify({
+      sourceNotes: src ? src.value.trim() : '',
+      clientId: cli && cli.value ? Number(cli.value) : null,
+    });
+  }
+  function inputsEdited() {
+    if (!state.scenarioId || state.loadingScenario || state.savedInputs == null) return false;
+    return JSON.stringify(state.inputs) !== state.savedInputs || dealMeta() !== state.savedMeta;
+  }
+  function markEdited() { renderSaveState(); }
+
+  // Deal details are plain controls fed from the scenario row (never
+  // data-field, which would copy them into inputs and the share snapshot).
+  function applyDealMeta(s) {
+    $('#scenario-source').value = (s && s.sourceNotes) || '';
+    $('#scenario-client').value = s && s.clientId ? String(s.clientId) : '';
+    state.savedMeta = dealMeta();
+  }
+
+  async function loadClientOptions() {
+    try { wsCache.clients = await api('/api/clients'); } catch (e) { return; }
+    renderClientOptions();
+  }
+
+  function clientOptionsHtml(selected) {
+    return (wsCache.clients || []).map((cl) =>
+      `<option value="${cl.id}"${String(cl.id) === String(selected || '') ? ' selected' : ''}>${escapeHtml(cl.name || cl.email)}</option>`).join('');
+  }
+
+  const DASH_STAGES = [['considering', 'Considering'], ['under_offer', 'Under offer'], ['purchased', 'Purchased']];
+  function stageOptionsHtml(selected) {
+    return DASH_STAGES.map(([v, l]) => `<option value="${v}"${v === selected ? ' selected' : ''}>${l}</option>`).join('');
+  }
+
+  // One client list feeds the inputs-page tag, the dashboard card pickers
+  // and the dashboard filter; each keeps its current selection.
+  function renderClientOptions() {
+    const sel = $('#scenario-client');
+    if (sel) {
+      const current = sel.value;
+      sel.innerHTML = '<option value="">— unassigned (deal pool) —</option>' + clientOptionsHtml(current);
+      sel.value = current || '';
+    }
+    const filt = $('#dash-filter-client');
+    if (filt) {
+      filt.innerHTML = '<option value="">All clients</option><option value="none">Unassigned</option>'
+        + clientOptionsHtml(dash.filters.client);
+      filt.value = dash.filters.client || '';
+    }
+    if (dash.loaded) renderDashLibrary();
   }
 
   const $ = (sel) => document.querySelector(sel);
@@ -124,6 +182,7 @@
     recalcTimer = setTimeout(() => {
       recalc();
       saveDraft();
+      renderSaveState();
     }, 150);
   }
 
@@ -543,7 +602,7 @@
   // ------------------------------------------------------------------
 
   const TITLES = {
-    overview: 'Dashboard', portfolio: 'Portfolio', inputs: 'Inputs', property: 'Property', area: 'Area',
+    overview: 'Dashboard', clients: 'Clients', inputs: 'Inputs', property: 'Property', area: 'Area',
     dealcheck: 'Deal Check', heatmaps: 'Heat maps',
     cashflow: 'Cash Flow',
     projections: 'Projections', exit: 'Exit', borrowing: 'Borrowing',
@@ -559,7 +618,8 @@
     sidebar.id = 'app-sidebar';
     sidebar.className = 'app-sidebar';
     sidebar.setAttribute('aria-label', 'Application navigation');
-    sidebar.innerHTML = '<div class="sidebar-heading"><span class="sidebar-heading-label">WORKSPACE</span><span class="sidebar-heading-rule"></span></div><div class="sidebar-nav"></div><div class="sidebar-footer"><span class="sidebar-footer-mark">PA</span><span class="sidebar-footer-copy"><strong>Property Analyser</strong><small>Investment workspace</small></span></div>';
+    if (!window.matchMedia('(min-width: 1081px)').matches) $$('#nav details.nav-group').forEach((d) => { d.open = false; });
+    sidebar.innerHTML = '<div class="sidebar-heading"><span class="sidebar-heading-label">Workspace</span><span class="sidebar-heading-rule"></span></div><div class="sidebar-nav"></div>';
     sidebar.querySelector('.sidebar-nav').appendChild(nav);
     navbar.insertAdjacentElement('afterend', sidebar);
     const backdrop = document.createElement('button');
@@ -598,9 +658,15 @@
   $('#nav').addEventListener('click', (ev) => {
     const a = ev.target.closest('a[data-target]');
     if (!a) return;
-    Array.from(document.querySelectorAll('#nav a')).forEach((x) => x.classList.toggle('active', x === a));
+    // Anchors carry real hrefs so Tab and Enter reach them; the app's own
+    // section switch replaces the fragment navigation.
+    ev.preventDefault();
+    Array.from(document.querySelectorAll('#nav a')).forEach((x) => {
+      x.classList.toggle('active', x === a);
+      if (x === a) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+    });
     const navGroup = a.closest('details.nav-group');
-    if (navGroup) navGroup.open = false;
+    if (navGroup && !window.matchMedia('(min-width: 1081px)').matches) navGroup.open = false;
     $$('.section-page').forEach((s) =>
       s.classList.toggle('active', s.id === 'section-' + a.dataset.target));
     document.body.classList.toggle('on-dashboard', a.dataset.target === 'overview');
@@ -609,7 +675,7 @@
     if (a.dataset.target === 'actuals') renderActuals();
     if (a.dataset.target === 'property') renderProperty();
     if (a.dataset.target === 'overview') loadDashboard();
-    if (a.dataset.target === 'portfolio') loadPortfolio();
+    if (a.dataset.target === 'clients') refreshClients();
     if (a.dataset.target === 'markets') { loadMarkets(); loadMkPrices(); }
     if (a.dataset.target === 'location') initLocationIQ();
     if (a.dataset.target === 'heatmaps') initHeatMapsPage();
@@ -625,144 +691,13 @@
     if (a) a.click();
   }
 
-  // Post-login landing: BAs work out of the Client workspace; everyone else
-  // starts on the dashboard (clients never reach here — they redirect to
-  // /portal). goSection takes the real nav-click path, which also refreshes
-  // that section's data.
+  // Post-login landing: the dashboard is the BA's main page (add properties
+  // found, filter by client, open a deal); the Client workspace is one click
+  // away in the nav. Clients never reach here — they redirect to /portal.
   function landAfterLogin() {
-    goSection(state.currentUser && state.currentUser.role === 'ba' ? 'workspace' : 'overview');
+    goSection('overview');
     startTour();
   }
-
-  // ------------------------------------------------------------------
-  // My Portfolio — aggregate every purchased scenario
-  // ------------------------------------------------------------------
-
-  let pfoCache = null;
-  const PFO_STATUSES = [['considering', 'Considering'], ['under_offer', 'Under offer'], ['purchased', 'Purchased']];
-
-  async function loadPortfolio(force) {
-    if (!state.currentUser) return;
-    try {
-      if (force || !pfoCache) pfoCache = await api('/api/scenarios/portfolio');
-      renderPortfolio(pfoCache);
-    } catch (err) { toast('Portfolio: ' + err.message); }
-  }
-
-  function renderPortfolio(items) {
-    const whatIf = localStorage.getItem('pa_pfo_whatif') === '1';
-    const tgl = $('#pfo-whatif');
-    if (tgl && tgl.checked !== whatIf) tgl.checked = whatIf;
-    const statusLabel = Object.fromEntries(PFO_STATUSES);
-    const owned = whatIf ? items.slice() : items.filter((i) => i.ownershipStatus === 'purchased');
-    const nPurchased = owned.filter((i) => i.ownershipStatus === 'purchased').length;
-    const nProspective = owned.length - nPurchased;
-    const calcs = owned.map((item) => ({ item, r: E.calculateAll(item.inputs) }));
-    const totalValue = calcs.reduce((s, c) => s + (c.r.metrics.purchasePrice || 0), 0);
-    const totalDebt = calcs.reduce((s, c) => s + (c.r.metrics.ipLoanAmount || 0), 0);
-    const netWorth = totalValue - totalDebt;
-    const usableEquity = Math.max(0, totalValue * 0.8 - totalDebt);
-    const outright = calcs.filter((c) => (c.r.metrics.ipLoanAmount || 0) <= 1000).length;
-    const weekly = calcs.reduce((s, c) => s + ((c.r.rows[0] || {}).afterTaxCashFlow || 0), 0) / 52;
-    const splitNote = nPurchased + ' purchased' + (nProspective ? ' + ' + nProspective + ' prospective' : '');
-
-    const cards = [
-      ['Total property value', totalValue ? fmtMoney(totalValue) : '—', splitNote + ' propert' + (owned.length === 1 ? 'y' : 'ies'), 'blue'],
-      ['Total debt', calcs.length ? fmtMoney(totalDebt) : '—', whatIf ? 'Across all included loans' : 'Across all loans', 'violet'],
-      ['Net worth', calcs.length ? fmtMoney(netWorth) : '—', 'Value less debt' + (whatIf ? ' (what-if)' : ''), 'green'],
-      ['Usable equity', calcs.length ? fmtMoney(usableEquity) : '—', '80% of value less debt', 'amber'],
-      ['Owned outright', calcs.length ? Math.round(outright / calcs.length * 100) + '%' : '—', outright + ' of ' + calcs.length + ' debt-free', 'teal'],
-      ['Weekly position', calcs.length ? fmtMoney(Math.abs(weekly)) + (weekly > 0 ? ' out' : ' surplus') : '—', 'After tax, year 1 combined' + (whatIf ? ' (what-if)' : ''), weekly > 0 ? 'bad' : 'good'],
-    ];
-    $('#pfo-stats').innerHTML = cards.map((x) =>
-      '<div class="portfolio-kpi ' + x[3] + '"><div class="portfolio-kpi-label">' + escapeHtml(x[0]) + '</div>' +
-      '<div class="portfolio-kpi-value">' + escapeHtml(x[1]) + '</div>' +
-      '<div class="portfolio-kpi-note">' + escapeHtml(x[2]) + '</div></div>').join('');
-
-    // Net worth chart: year 0 = today, then summed projections.
-    const years = Math.max(1, ...calcs.map((c) => (c.r.rows || []).length), 15);
-    const labels = ['Now', ...Array.from({ length: Math.min(15, years) }, (_, i) => 'Y' + (i + 1))];
-    const at = (c, y) => y === 0
-      ? { v: c.r.metrics.purchasePrice || 0, d: c.r.metrics.ipLoanAmount || 0 }
-      : (c.r.rows[y - 1] || {});
-    const valueData = labels.map((_, y) => calcs.reduce((s, c) => s + (at(c, y).v || 0), 0));
-    const debtData = labels.map((_, y) => calcs.reduce((s, c) => s + (at(c, y).d || 0), 0));
-    drawChart('pfo-chart', {
-      type: 'line',
-      data: {
-        labels,
-        datasets: [
-          { label: 'Property value', data: valueData, borderColor: COLORS.pri, backgroundColor: COLORS.pri, tension: 0.15, pointRadius: 0 },
-          { label: 'Total debt', data: debtData, borderColor: COLORS.red, backgroundColor: COLORS.red, tension: 0.15, pointRadius: 0 },
-          { label: 'Net worth', data: valueData.map((v, i) => v - debtData[i]), borderColor: COLORS.green, backgroundColor: COLORS.green, tension: 0.15, pointRadius: 0 },
-        ],
-      },
-      options: baseOpts((v) => (v < 0 ? '−' : '') + fmtMoney(Math.abs(v), 0)),
-    });
-
-    // Own & owe table
-    const chartHint = $('#pfo-chart-hint');
-    if (chartHint) chartHint.textContent = whatIf
-      ? "Today's position, then every included property projected together (what-if on)."
-      : "Today's position, then every purchased property projected together.";
-    const tableHint = $('#pfo-table-hint');
-    if (tableHint) tableHint.textContent = whatIf
-      ? 'Year-one figures for each included property — badges mark the prospective ones.'
-      : "Year-one figures for each purchased property, from its saved scenario.";
-    $('#pfo-table').innerHTML = `
-      <thead><tr><th>Property</th><th>Price</th><th>Loan</th><th>Equity</th>
-      <th>Yr-1 cash flow</th><th>Gross yield</th></tr></thead><tbody>
-      ${calcs.map((c) => {
-        const p = (c.item.inputs.properties || [{}])[0];
-        const m = c.r.metrics;
-        const chip = whatIf
-          ? ` <span class="status-chip ${escapeHtml(c.item.ownershipStatus || 'considering')}">${escapeHtml(statusLabel[c.item.ownershipStatus] || 'Considering')}</span>` : '';
-        return `<tr>
-          <td>${escapeHtml(c.item.name)}${chip}</td>
-          <td>${fmtMoney(p.purchasePrice || 0)}</td>
-          <td>${fmtMoney(m.ipLoanAmount || 0)}</td>
-          <td>${fmtMoney((p.purchasePrice || 0) - (m.ipLoanAmount || 0))}</td>
-          <td class="${(m.weeklyOutOfPocket || 0) > 0 ? 'neg' : 'pos'}">${fmtMoney(-m.weeklyOutOfPocket)}/yr</td>
-          <td>${fmtPct(m.grossYield || 0)}</td>
-        </tr>`;
-      }).join('') || '<tr><td colspan="6">Mark properties as Purchased (in Inputs) to build your portfolio totals.</td></tr>'}
-      </tbody>`;
-
-    // Pipeline board
-    const by = { considering: [], under_offer: [], purchased: [] };
-    items.forEach((i) => { (by[i.ownershipStatus] || by.considering).push(i); });
-    $('#pfo-pipeline').innerHTML = PFO_STATUSES.map(([key, label]) => `
-      <div class="pfo-col">
-        <div class="pfo-col-head">${escapeHtml(label)} <span>${by[key].length}</span></div>
-        ${by[key].map((i) => `
-          <div class="pfo-card">
-            <div class="pfo-card-name">${escapeHtml(i.name)}</div>
-            <div class="pfo-card-sub">${escapeHtml(i.address || '')}</div>
-            <div class="pfo-card-actions">
-              ${key !== 'considering' ? `<button data-pfo-move="${i.id}" data-pfo-to="considering">← Considering</button>` : ''}
-              ${key !== 'under_offer' ? `<button data-pfo-move="${i.id}" data-pfo-to="under_offer">Under offer</button>` : ''}
-              ${key !== 'purchased' ? `<button data-pfo-move="${i.id}" data-pfo-to="purchased" class="pos">Purchased →</button>` : ''}
-            </div>
-          </div>`).join('') || '<div class="source-note">Nothing here yet.</div>'}
-      </div>`).join('');
-  }
-
-  $('#pfo-pipeline').addEventListener('click', async (ev) => {
-    const btn = ev.target.closest('button[data-pfo-move]');
-    if (!btn) return;
-    try {
-      await api(`/api/scenarios/${btn.dataset.pfoMove}/status`, {
-        method: 'PATCH', body: { status: btn.dataset.pfoTo },
-      });
-      await loadPortfolio(true);
-      toast('Moved to ' + btn.dataset.pfoTo.replace('_', ' '));
-    } catch (err) { toast('Error: ' + err.message); }
-  });
-
-  $('#pfo-whatif').addEventListener('change', (ev) => {
-    localStorage.setItem('pa_pfo_whatif', ev.target.checked ? '1' : '0');
-    if (pfoCache) renderPortfolio(pfoCache);
-  });
 
   // ------------------------------------------------------------------
   // Markets — ABS macro stats
@@ -871,11 +806,11 @@
       const last = vals[vals.length - 1], yr = vals[vals.length - 5];
       if (last != null && yr) yoy = (last - yr) / yr * 100;
       datasets.push({ label: `${capital} (capital)`, data: toK(vals),
-                      borderColor: '#2563eb', tension: 0.2, pointRadius: 0 });
+                      borderColor: COLORS.ink, tension: 0.2, pointRadius: 0 });
     }
     if (areas.rest && areas.rest[kind]) {
       datasets.push({ label: `Rest of ${st}`, data: toK(areas.rest[kind]),
-                      borderColor: '#94a3b8', borderDash: [5, 4], tension: 0.2, pointRadius: 0 });
+                      borderColor: COLORS.sand, borderDash: [5, 4], tension: 0.2, pointRadius: 0 });
     }
     drawChart('chart-mk-prices', {
       type: 'line',
@@ -1741,7 +1676,7 @@
   function dcCard(v) {
     return `<div class="dc-card dc-${v.status}">
       <div class="dc-card-head">
-        <span class="dc-pill">${v.status === 'strong' ? 'STRONG' : v.status === 'ok' ? 'OK' : v.status === 'watch' ? 'WATCH' : 'NO DATA'}</span>
+        <span class="dc-pill">${v.status === 'strong' ? 'Strong' : v.status === 'ok' ? 'OK' : v.status === 'watch' ? 'Watch' : 'No data'}</span>
         <span class="dc-card-score">${v.score != null ? v.score + '/100' : ''}</span>
       </div>
       <div class="dc-card-q">${escapeHtml(v.question)}</div>
@@ -1770,7 +1705,7 @@
       ? `<div class="dc-empty" style="margin-bottom:.8rem">Tip — link a suburb or analyse a located VIC address to unlock the price, rent, vacancy and growth checks.</div>` : '';
     $('#dc-body').innerHTML = `
       <div class="dc-banner dc-${o.status || 'nodata'}">
-        <div class="dc-banner-word">${escapeHtml(o.verdictWord || '—')}</div>
+        <div class="dc-banner-word">${escapeHtml(o.verdictWord ? o.verdictWord.charAt(0) + o.verdictWord.slice(1).toLowerCase() : '—')}</div>
         <div class="dc-banner-copy">
           <div><strong>${escapeHtml((bundle.sa2 || {}).name || 'Area not located')}</strong> — ${escapeHtml(o.headline || '')}</div>
           ${driverLine}
@@ -1832,12 +1767,13 @@
   function renderAnalyticsInsight(id, items, note) {
     const host = $('#' + id);
     if (!host) return;
-    host.innerHTML = '<div class="analytics-insight-head"><div><span class="page-eyebrow">KEY TAKEAWAYS</span><strong>What this means</strong></div><span>' + escapeHtml(note || 'Based on current assumptions') + '</span></div><div class="analytics-insight-grid">' +
+    host.innerHTML = '<div class="analytics-insight-head"><div><strong>What this means</strong></div><span>' + escapeHtml(note || 'Based on current assumptions') + '</span></div><div class="analytics-insight-grid">' +
       items.map(x => '<div class="analytics-takeaway ' + (x.tone || '') + '"><small>' + escapeHtml(x.label) + '</small><strong>' + escapeHtml(x.value) + '</strong><span>' + escapeHtml(x.detail || '') + '</span></div>').join('') + '</div>';
   }
 
   const QUICK_PAGES = [
-    ['overview','Dashboard','Portfolio overview'],['inputs','Investment inputs','Edit assumptions'],
+    ['overview','Dashboard','Deals you have found'],['inputs','Investment inputs','Edit assumptions'],
+    ['clients','Clients','Deals, proposals and activity per client'],
     ['property','Property intelligence','Map and property data'],['area','Area & suburb','Market research'],
     ['cashflow','Cash flow','Income and expenses'],['projections','Projections','Long-term outlook'],
     ['exit','Exit & CGT','Sale and capital gains'],['borrowing','Borrowing capacity','Serviceability'],
@@ -1903,25 +1839,24 @@
   const TOUR_KEY = 'pa_tour_seen';
   const TOUR_STEPS = [
     {
-      title: 'Your dashboard',
-      body: 'Everything you have analysed in one place — portfolio highlights, cash flow and the long-term position of each property.',
+      title: 'The open deal, at a glance',
+      body: 'The Deal Check result, gross yield, weekly after-tax cost and whatever needs your review for the deal you have open.',
       target: '#dashboard-hero-metrics',
     },
     {
-      title: 'Property data',
-      body: 'Pick an address in Inputs and the Property tab pulls live Queensland Government data — parcel, planning, flood and bushfire.',
-      target: '#nav a[data-target="property"]',
+      title: 'Add a property you found',
+      body: 'Pick an address in Investment inputs, note where it came from (private — never shown to clients) and tag the client it is for. Property intelligence then pulls government open data for six states.',
+      target: '#nav a[data-target="inputs"]',
     },
     {
-      title: 'Your properties',
-      body: 'Every saved property, scored and ready to open. Save a scenario in Inputs and it appears here.',
+      title: 'Your deal list',
+      body: 'Every property you have found, scored and ready to open. Filter by client or stage to stay on top of a hundred deals.',
       target: '#dash-props',
     },
     {
       title: 'Share with clients',
-      body: 'Buyers\' agents can turn any scenario into a client link with the same property facts and a PDF.',
+      body: 'Turn any property into a branded client link with the same property facts and a PDF. Your source notes stay private to you.',
       target: '#nav-workspace',
-      needsBa: true,
     },
   ];
 
@@ -1936,8 +1871,7 @@
   }
 
   function tourSteps() {
-    const isBa = state.currentUser && state.currentUser.role === 'ba';
-    return TOUR_STEPS.filter((s) => !s.needsBa || isBa);
+    return TOUR_STEPS;
   }
 
   function startTour() {
@@ -1956,6 +1890,17 @@
     const tip = $('#tour-tip');
     if (!box || !tip) return;
     box.classList.remove('hidden');
+    if (target) {
+      // Menus start closed and the saved list sits below the fold: reveal the
+      // target before measuring it so the spotlight lands on it.
+      const group = target.closest('details.nav-group');
+      if (group) group.open = true;
+      const r0 = target.getBoundingClientRect();
+      if (target.closest('#nav') && !target.classList.contains('hidden') && !r0.width && $('#sidebar-toggle')) {
+        $('#sidebar-toggle').click();
+      }
+      target.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     let hole;
@@ -2012,7 +1957,88 @@
   // Dashboard — the portfolio at a glance
   // ------------------------------------------------------------------
 
-  const dash = { items: [], busy: false, details: new Map(), focus: null };
+  const dash = { items: [], busy: false, loaded: false, saved: 0, error: null, details: new Map(), census: new Map(), focus: null,
+    filters: { q: '', client: '', stage: '' }, visibleCount: 0 };
+  try {
+    const f = JSON.parse(localStorage.getItem('pa_dash_filters') || 'null');
+    if (f && typeof f === 'object') {
+      dash.filters = { q: String(f.q || ''), client: String(f.client || ''), stage: String(f.stage || '') };
+    }
+  } catch (e) { /* ignore */ }
+
+  function saveDashFilters() {
+    try { localStorage.setItem('pa_dash_filters', JSON.stringify(dash.filters)); } catch (e) { /* ignore */ }
+  }
+
+  function dashFiltersActive() {
+    const f = dash.filters;
+    return !!(f.q || f.client || f.stage);
+  }
+
+  // Client-side: the list endpoint already carries ownershipStatus, clientId
+  // and the private source note for every scenario.
+  function dashFiltered(list) {
+    const f = dash.filters;
+    const q = f.q.trim().toLowerCase();
+    return (list || []).filter((s) => {
+      if (f.stage && (s.ownershipStatus || 'considering') !== f.stage) return false;
+      if (f.client === 'none' && s.clientId) return false;
+      if (f.client && f.client !== 'none' && String(s.clientId || '') !== f.client) return false;
+      if (q && ![s.name, s.address, s.sourceNotes].join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+
+  function clearDashFilters() {
+    dash.filters = { q: '', client: '', stage: '' };
+    saveDashFilters();
+    const fq = $('#dash-filter-q'), fc = $('#dash-filter-client'), fs = $('#dash-filter-stage');
+    if (fq) fq.value = '';
+    if (fc) fc.value = '';
+    if (fs) fs.value = '';
+    loadDashboard();
+  }
+
+  // Inline edits from a dashboard card. The inputs page shows the same two
+  // fields, so keep it in step when that scenario is the open one.
+  async function editDashSource(sid) {
+    const cur = (state.scenarioList || []).find((s) => s.id === sid);
+    const text = prompt('Source / from whom (private — never shown to clients):', cur ? cur.sourceNotes || '' : '');
+    if (text === null) return;
+    const value = text.trim();
+    try {
+      await api('/api/scenarios/' + sid + '/source', { method: 'PATCH', body: JSON.stringify({ sourceNotes: value }) });
+      await loadDashboard();
+      if (state.scenarioId === sid) { $('#scenario-source').value = value; state.savedMeta = dealMeta(); renderSaveState(); }
+    } catch (err) { toast('Could not save source: ' + err.message); }
+  }
+
+  async function setDashClient(sid, value) {
+    const clientId = value ? Number(value) : null;
+    try {
+      await api('/api/scenarios/' + sid + '/client', { method: 'PATCH', body: JSON.stringify({ clientId }) });
+    } catch (err) { toast('Could not set client: ' + err.message); }
+    await loadDashboard();
+    if (state.scenarioId === sid) { $('#scenario-client').value = value || ''; state.savedMeta = dealMeta(); renderSaveState(); }
+  }
+
+  async function setDashStage(sid, status) {
+    if (!DASH_STAGES.some(([v]) => v === status)) return;
+    try {
+      await api('/api/scenarios/' + sid + '/status', { method: 'PATCH', body: JSON.stringify({ status }) });
+    } catch (err) { toast('Could not change stage: ' + err.message); }
+    if (state.scenarioId === sid) {
+      // The server now holds this status; mirror it into the open inputs so
+      // the property tab agrees, without hiding any other unsaved edits.
+      const wasClean = !inputsEdited();
+      (state.inputs.properties || []).forEach((p) => { p.ownershipStatus = status; });
+      syncForm();
+      recalc();
+      if (wasClean) state.savedInputs = JSON.stringify(state.inputs);
+      renderSaveState();
+    }
+    await loadDashboard();
+  }
 
   const ICONS = {
     home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12.5 12 4l9 8.5"/><path d="M6 11v8h12v-8"/></svg>',
@@ -2021,20 +2047,24 @@
     calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>',
     pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>',
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L20 8l-4-4L4 16v4Z"/></svg>',
+    alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>',
+    caution: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6 2.9 19.4a1 1 0 0 0 .86 1.6h16.48a1 1 0 0 0 .86-1.6L12 3.6Z"/><path d="M12 10v4M12 17.2h.01"/></svg>',
+    flag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg>',
+    info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11.5V16M12 8h.01"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
   };
 
   function dashIcon(name) { return ICONS[name] || ''; }
 
-  function statChip(icon, tone) {
-    return `<span class="stat-chip ${tone || ''}">${dashIcon(icon)}</span>`;
+  // db timestamps are SQLite datetime('now') — UTC with no zone marker;
+  // parsing them as local would shift them by the UTC offset
+  function dbDate(iso) {
+    return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(iso)
+      ? new Date(iso.replace(' ', 'T') + 'Z') : new Date(iso);
   }
-
   function fmtWhen(iso) {
     if (!iso) return '';
-    // db timestamps are SQLite datetime('now') — UTC with no zone marker;
-    // parsing them as local inflated "x ago" by the UTC offset
-    const d = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(iso)
-      ? new Date(iso.replace(' ', 'T') + 'Z') : new Date(iso);
+    const d = dbDate(iso);
     if (isNaN(d)) return String(iso).slice(0, 16).replace('T', ' ');
     const diff = Date.now() - d.getTime();
     const mins = Math.round(diff / 60000);
@@ -2045,6 +2075,13 @@
     const days = Math.round(hrs / 24);
     if (days < 7) return days + (days === 1 ? ' day ago' : ' days ago');
     return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function fmtStamp(iso) {
+    if (!iso) return '';
+    const d = dbDate(iso);
+    if (isNaN(d)) return String(iso).slice(0, 16).replace('T', ' ');
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
   function scoreRing(score) {
@@ -2067,23 +2104,65 @@
     </div>`;
   }
 
+  const DASH_LIMIT = 12;
+
+  // Roll-ups count purchased properties only. With nothing purchased yet the
+  // open deal is shown as a projection (and labelled as one), so the first
+  // screen is never blank for a deal that has not exchanged.
+  function dashScope() {
+    const inputs = state.inputs || {};
+    const rawAll = inputs.properties || [];
+    const projected = !state.ownedResult;
+    return {
+      result: projected ? state.result : state.ownedResult,
+      raw: projected ? rawAll : ((E.ownedInputs(inputs) || {}).properties || []),
+      projected,
+      ownedCount: rawAll.filter((p) => (p.ownershipStatus || 'considering') === 'purchased').length,
+      total: rawAll.length,
+    };
+  }
+
+  // 'first-run' = new account with nothing entered; 'idle' = an untouched
+  // draft while saved work exists; 'open' = a scenario or an edited draft.
+  function dashMode(list) {
+    if (!state.inputs) return 'first-run';
+    let pristine = false;
+    try {
+      pristine = !state.scenarioId
+        && JSON.stringify(E.normalizeInputs(JSON.parse(JSON.stringify(state.inputs))))
+          === JSON.stringify(E.normalizeInputs({}));
+    } catch (e) { /* treated as open */ }
+    if (!pristine) return 'open';
+    return (list || []).length ? 'idle' : 'first-run';
+  }
+
   async function loadDashboard(force) {
     if (dash.busy) return;
     dash.busy = true;
+    const refresh = $('#dash-refresh');
+    const firstLoad = !dash.loaded;
+    if (refresh) { refresh.disabled = true; refresh.querySelector('.refresh-label').textContent = 'Refreshing…'; }
+    if (firstLoad) renderDashLoading();
     try {
       const list = await api('/api/scenarios');
       state.scenarioList = list;
-      const wanted = list.slice(0, 12).map((s) => s.id);
-      for (const s of list.slice(0, 12)) {
-        if (!dash.details.has(s.id)) {
-          try {
-            dash.details.set(s.id, await api('/api/scenarios/' + s.id));
-          } catch (e) { dash.details.set(s.id, null); }
-        }
-      }
+      dash.saved = list.length;
+      // Filters apply before the detail re-read, so only the visible top
+      // slice is fetched. The list is newest-first. Saved properties load in
+      // parallel, and one is re-read only when the list shows a newer save
+      // than the copy held.
+      const visible = dashFiltered(list);
+      dash.visibleCount = visible.length;
+      await Promise.all(visible.slice(0, DASH_LIMIT).map((s) => {
+        const hit = dash.details.get(s.id);
+        if (hit && hit.updatedAt === s.updatedAt) return null;
+        return api('/api/scenarios/' + s.id)
+          .then((d) => { dash.details.set(s.id, { data: d, updatedAt: s.updatedAt }); },
+                () => { dash.details.set(s.id, { data: null, updatedAt: s.updatedAt }); });
+      }));
       const items = [];
-      list.forEach((s) => {
-        const detail = dash.details.get(s.id);
+      visible.forEach((s) => {
+        const detail = dash.details.has(s.id) ? dash.details.get(s.id).data : null;
         if (!detail || !detail.inputs) return;
         const suburb = state.suburbs.find((x) => x.id === Number(s.suburbId)) || null;
         let res = null;
@@ -2106,7 +2185,7 @@
             scenarioName: s.name,
             index: i,
             address: raw.address || s.address || s.name,
-            suburb: (raw.addressMeta && raw.addressMeta.suburb) || (suburb ? suburb.name : ''),
+            suburb: (raw.addressMeta && raw.addressMeta.suburb) || (!raw.address && suburb ? suburb.name : ''),
             price: price,
             grossYield: m.grossYield,
             weekly: weekly,
@@ -2116,136 +2195,400 @@
             summary: parts.join(' · '),
             updatedAt: s.updatedAt,
             createdAt: s.createdAt,
+            sourceNotes: s.sourceNotes || '',
+            clientId: s.clientId || null,
+            ownershipStatus: s.ownershipStatus || 'considering',
           });
         });
       });
       dash.items = items;
+      dash.loaded = true;
+      dash.error = null;
       renderDashboard(list);
+      if (force && !firstLoad) toast('Dashboard refreshed');
     } catch (e) {
-      setPropertyStatus && setPropertyStatus('');
-      $('#dash-stats').innerHTML = '';
-      $('#dash-activity').innerHTML = `<div class="empty-note">Could not load your portfolio: ${escapeHtml(e.message)}</div>`;
+      if (/authentication required/.test(e.message)) return;
+      dash.loaded = true;
+      dash.error = e.message || 'request failed';
+      renderDashboard(state.scenarioList || []);
     } finally {
       dash.busy = false;
+      if (refresh) { refresh.disabled = false; refresh.querySelector('.refresh-label').textContent = 'Refresh'; }
     }
   }
 
+  function renderDashLoading() {
+    const card = '<div class="skeleton-card" aria-hidden="true"><span></span><span></span><span></span></div>';
+    const row = '<li class="skeleton-row" aria-hidden="true"><span></span><span></span></li>';
+    const props = $('#dash-props'), resume = $('#dash-resume');
+    if (props) {
+      props.setAttribute('aria-busy', 'true');
+      props.innerHTML = '<span class="sr-only">Loading saved properties</span>' + card.repeat(3);
+    }
+    if (resume) {
+      resume.setAttribute('aria-busy', 'true');
+      resume.innerHTML = row.repeat(3);
+    }
+  }
 
-  function renderPortfolioSnapshot() {
+  const DASH_STATUS = { purchased: 'Purchased', under_offer: 'Under offer', considering: 'Considering' };
+
+  function dashPropPlace(p) {
+    const meta = (p && p.addressMeta) || {};
+    return [meta.suburb, meta.state].filter(Boolean).join(', ');
+  }
+
+  function renderDashHead(mode) {
+    const title = $('#dash-title'), sub = $('#dash-sub');
+    if (!title || !sub) return;
+    if (mode === 'first-run') {
+      title.textContent = 'Add a property you’ve found';
+      sub.textContent = 'Enter an address and purchase assumptions and this page shows the deal’s yield, weekly cost and Deal Check result.';
+      return;
+    }
+    if (mode === 'idle') {
+      title.textContent = 'Properties you’ve found';
+      sub.textContent = 'Open a deal to pick up its analysis, filter the list by client or stage, or add a new one.';
+      return;
+    }
+    const inputs = state.inputs || {};
+    const props = inputs.properties || [];
+    const counts = {};
+    props.forEach((p) => { const s = p.ownershipStatus || 'considering'; counts[s] = (counts[s] || 0) + 1; });
+    const name = (p) => p.label || p.address || '';
+    let heading = inputs.scenarioName || '';
+    if (!heading) heading = props.length === 1 ? (name(props[0]) || 'Unsaved scenario') : 'Unsaved scenario';
+    title.textContent = heading;
+
+    const chip = (status, text) => '<span class="dash-chip" data-status="' + status + '">' + escapeHtml(text) + '</span>';
+    const parts = [];
+    if (!state.scenarioId) parts.push(chip('draft', 'Unsaved draft'));
+    if (props.length && counts.purchased === props.length) {
+      parts.push(chip('purchased', 'Purchased'));
+    } else {
+      if (props.length) parts.push(chip('considering', 'Projected — not yet purchased'));
+      ['purchased', 'under_offer', 'considering'].forEach((s) => {
+        if (!counts[s]) return;
+        parts.push(chip(s, (props.length > 1 ? counts[s] + ' ' : '') + DASH_STATUS[s].toLowerCase()));
+      });
+    }
+    let where;
+    if (!props.length) where = 'No property entered yet';
+    else if (props.length === 1) {
+      where = [name(props[0]) || 'Property', dashPropPlace(props[0]) || 'address not located'].join(' · ');
+    } else {
+      where = props.length + ' properties · ' + props.map((p, i) => name(p) || ('Property ' + (i + 1))).join(', ');
+    }
+    sub.innerHTML = parts.join('') + '<span>' + escapeHtml(where) + '</span>';
+  }
+
+  // Engine warnings by severity, each pointing at the page where the user can
+  // act on it. Problems and heads-ups count as "to review"; caveats are notes.
+  const ATTENTION_RULES = [
+    [/funding shortfall/i, 'problem', 'inputs', 'Fix the funding'],
+    [/more than 80% of the client's PPOR/i, 'problem', 'borrowing', 'Review borrowing capacity'],
+    [/debt \/ income|no additional borrowing capacity/i, 'problem', 'borrowing', 'Review borrowing capacity'],
+    [/LVR above 95%/i, 'problem', 'borrowing', 'Review the loan'],
+    [/interest-only to P&I/i, 'heads-up', 'cashflow', 'See the cash flow by year'],
+    [/plant & equipment depreciation/i, 'note', 'inputs', 'See the depreciation inputs'],
+    [/deductible only for the investment-purpose/i, 'note', 'exit', 'See exit & CGT'],
+    [/CGT & negative gearing rules/i, 'note', 'exit', 'See exit & CGT'],
+    [/APRA-style estimate/i, 'note', 'borrowing', 'See how capacity is estimated'],
+    [/half-share|Joint estimate/i, 'note', 'cashflow', 'See the land tax estimate'],
+  ];
+  const ATTENTION_ICON = { problem: 'alert', 'heads-up': 'caution', review: 'flag', note: 'info' };
+
+  function dashAttention() {
+    const warnings = (state.result && state.result.warnings) || [];
+    const items = [], notes = [];
+    warnings.forEach((w) => {
+      const m = /^IP (\d+) — ([\s\S]*)$/.exec(w);
+      const text = m ? m[2] : w;
+      const rule = ATTENTION_RULES.find((r) => r[0].test(text))
+        || [null, 'review', 'dealcheck', 'Open Deal Check'];
+      const item = { text, prop: m ? Number(m[1]) - 1 : null, raw: w,
+        kind: rule[1], page: rule[2], action: rule[3] };
+      (item.kind === 'note' ? notes : items).push(item);
+    });
+    items.sort((a, b) => (a.kind === 'problem' ? 0 : 1) - (b.kind === 'problem' ? 0 : 1));
+    return { items, notes, count: items.length };
+  }
+
+  // Deal Check result for the open deal, from the engine's shared composer,
+  // with the lenses at hand: deal numbers now, area data once it loads.
+  function dashDealVerdict(single) {
+    const meta = single.raw.addressMeta || {};
+    const lat = numOrNull(meta.lat), lon = numOrNull(meta.lon);
+    const key = lat !== null && lon !== null
+      ? lat.toFixed(4) + ',' + lon.toFixed(4) + '|' + (meta.postcode || '') : null;
+    const census = key && dash.census.has(key) ? dash.census.get(key) : null;
+    const bundle = E.dealCheckBundle({
+      census,
+      inputs: Object.assign({}, state.inputs, { properties: [single.raw] }),
+      metrics: single.m,
+      suburb: currentSuburb(),
+    });
+    if (key && !dash.census.has(key)) {
+      dash.census.set(key, null);
+      fetchDealCheck(lat, lon, meta.postcode)
+        .then((d) => { dash.census.set(key, d); renderDashVerdict('open'); })
+        .catch(() => {});
+    }
+    return bundle;
+  }
+
+  function renderDashVerdict(mode) {
+    const el = $('#dashboard-hero-metrics');
+    if (!el) return;
+    delete el.dataset.status;
+    if (mode !== 'open') {
+      const first = mode === 'first-run';
+      el.innerHTML = '<div class="verdict-empty"><h2>' + (first ? 'Your deal result appears here' : 'No scenario open') + '</h2><p>' +
+        (first
+          ? 'Once a property is saved, this spot shows its Deal Check result, gross yield, weekly after-tax cost and anything that needs your review.'
+          : 'Open a saved property from the list below, or add a new one.') + '</p></div>';
+      return;
+    }
+    const scope = dashScope();
+    if (!scope.result) { el.innerHTML = ''; return; }
+    const deals = scope.raw.map((raw, i) => ({ raw, m: (scope.result.properties[i] || {}).metrics || {} }));
+    const single = deals.length === 1 ? deals[0] : null;
+    const m = single ? single.m : scope.result.metrics;
+    const att = dashAttention();
+    const pct = (v, dp) => (Number.isFinite(Number(v)) ? fmtPct(Number(v), dp) : '—');
+    const cash = (v) => (Number.isFinite(Number(v)) ? fmtMoney(Math.abs(Number(v))) : '—');
+
+    let status, line, drivers = '';
+    if (single) {
+      let bundle = null;
+      try { bundle = dashDealVerdict(single); } catch (e) { bundle = null; }
+      const overall = (bundle && bundle.overall) || {};
+      const word = { strong: 'Pass', ok: 'Conditional', watch: 'Caution' };
+      const d = overall.drivers || {};
+      const headlineFor = (q) => {
+        const v = ((bundle && bundle.verdicts) || []).find((x) => x.question === q);
+        return (v && v.headline) || q;
+      };
+      const point = (q, side, lead) => '<li class="' + side + '"><span>' + (lead ? '<b>' + lead + '</b> ' : '') + escapeHtml(headlineFor(q)) + '</span></li>';
+      const forPts = (d.for || []).map((q, i) => point(q, 'for', i === 0 ? 'Working for it:' : ''));
+      const againstPts = (d.against || []).map((q, i) => point(q, 'against', i === 0 ? 'Working against it:' : ''));
+      status = overall.score == null ? 'nodata' : overall.status;
+      line = '<span class="verdict-label">Deal Check</span>' +
+        '<span class="verdict-word" data-status="' + status + '">' + (overall.score == null ? 'Not scored yet' : word[status] || status) + '</span>' +
+        (overall.score == null ? '' : '<span class="verdict-score">' + overall.score + '<span class="verdict-score-max"> / 100</span></span>') +
+        '<span class="verdict-basis">' + escapeHtml(overall.headline || 'Not enough data to score this deal.') + '</span>' +
+        '<button class="link-btn verdict-link" type="button" data-go="dealcheck">Open Deal Check →</button>' +
+        (overall.score == null ? '' : '<div class="verdict-progress" data-status="' + status + '" role="img" aria-label="Deal Check score ' + overall.score + ' out of 100"><span style="width:' + Math.max(0, Math.min(100, overall.score)) + '%"></span></div>');
+      drivers = forPts.concat(againstPts).join('');
+      if (drivers) drivers = '<ul class="verdict-points">' + drivers + '</ul>';
+    } else {
+      status = 'multi';
+      line = '<span class="verdict-label">Deal Check</span>' +
+        '<span class="verdict-basis">' + deals.length + ' properties here — check each one.' +
+        (scope.projected ? ' Projected — not yet purchased.' : '') + '</span>' +
+        '<button class="link-btn verdict-link" type="button" data-go="dealcheck">Open Deal Check →</button>';
+    }
+    el.dataset.status = status;
+
+    const weekly = Number(m && m.weeklyOutOfPocket);
+    const hasWeekly = m && Number.isFinite(weekly);
+    const stat = (label, value, note) =>
+      '<div class="vstat"><dt>' + label + '</dt><dd class="vstat-value">' + value + '</dd><dd class="vstat-note">' + escapeHtml(note) + '</dd></div>';
+    const stats = [
+      stat('Gross yield', pct(m && m.grossYield, 2), 'Year 1 · rent ÷ purchase price'),
+      stat('After-tax cost', (hasWeekly ? cash(weekly) : '—') + '<span class="vstat-unit">/wk</span>',
+        hasWeekly ? (weekly > 0.005 ? 'Out of pocket · after tax, year 1' : weekly < -0.005 ? 'Surplus · after tax, year 1' : 'Break-even · after tax, year 1') : 'After tax, year 1'),
+      stat('Equity at year 10', Number.isFinite(Number(m && m.tenYearEquity)) ? fmtMoney(Number(m.tenYearEquity)) : '—', 'Model value less loans'),
+      stat('To review', att.count
+        ? '<a class="vstat-link" href="#dashboard-attention">' + att.count + (att.count === 1 ? ' item' : ' items') + '</a>'
+        : 'None', 'Problems and heads-ups'),
+    ];
+    el.innerHTML = '<div class="verdict-line">' + line + '</div>' + drivers +
+      '<dl class="verdict-stats">' + stats.join('') + '</dl>';
+  }
+
+  function renderDashAttention(mode) {
+    const root = $('#portfolio-alerts'), health = $('#dashboard-health');
+    if (!root) return;
+    if (health) health.textContent = '';
+    if (mode !== 'open') {
+      root.innerHTML = '<p class="attention-empty">Nothing to review yet.</p>';
+      return;
+    }
+    const att = dashAttention();
+    const props = (state.inputs && state.inputs.properties) || [];
+    if (health) health.textContent = att.count ? att.count + (att.count === 1 ? ' item' : ' items') : 'Nothing flagged';
+    if (!att.items.length && !att.notes.length) {
+      root.innerHTML = '<p class="attention-empty">Nothing needs your review.<small>Confirm assumptions with your lender and tax adviser before making decisions.</small></p>';
+      return;
+    }
+    const row = (it) => {
+      const p = it.prop !== null && props[it.prop] ? props[it.prop] : null;
+      const label = p ? (p.label || p.address || 'IP ' + (it.prop + 1)) : '';
+      return '<li class="attention-item" data-kind="' + it.kind + '">' +
+        '<span class="attention-icon" aria-hidden="true">' + dashIcon(ATTENTION_ICON[it.kind] || 'flag') + '</span>' +
+        '<div class="attention-body"><p>' + (label ? '<b class="attention-prop">' + escapeHtml(label) + '</b>' : '') + escapeHtml(it.text) + '</p>' +
+        '<button class="attention-link" type="button" data-go="' + it.page + '">' + escapeHtml(it.action) + ' →</button></div></li>';
+    };
+    root.innerHTML = (att.items.length
+      ? '<ul class="attention-items">' + att.items.map(row).join('') + '</ul>'
+      : '<p class="attention-empty">No problems or heads-ups.</p>') +
+      (att.notes.length
+        ? '<details class="attention-notes"><summary>Notes (' + att.notes.length + ')</summary><ul>' +
+          att.notes.map((n) => '<li>' + escapeHtml(n.raw) + '</li>').join('') + '</ul></details>'
+        : '');
+  }
+
+  function renderDashResume() {
+    const root = $('#dash-resume');
+    if (!root) return;
+    root.removeAttribute('aria-busy');
+    if (dash.error) {
+      root.innerHTML = '<li class="attention-empty">Could not load your saved properties: ' + escapeHtml(dash.error) +
+        ' <button class="secondary" type="button" data-dash-retry>Try again</button></li>';
+      return;
+    }
+    const items = dash.items.slice()
+      .sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0))
+      .slice(0, 3);
+    root.innerHTML = items.length ? items.map((it) => {
+      // The title falls back to the scenario name, so it is not repeated in the meta line.
+      const title = it.address || it.scenarioName;
+      const meta = [it.suburb, title !== it.scenarioName ? it.scenarioName : '', fmtWhen(it.updatedAt || it.createdAt)]
+        .filter(Boolean).join(' · ');
+      return '<li><button class="resume-row" type="button" data-dash-load="' + it.scenarioId + '">' +
+        '<span class="resume-main"><span class="resume-addr">' + escapeHtml(title) + '</span>' +
+        '<span class="resume-meta">' + escapeHtml(meta) + '</span></span>' +
+        '<span class="resume-action">Open →</span></button></li>';
+    }).join('') : '<li class="attention-empty">No saved properties yet. Add one and save it, and it will appear here.</li>';
+    const all = $('#dash-resume-all');
+    if (all) {
+      all.hidden = !(dash.saved > 3);
+      all.textContent = dash.saved > 3 ? 'View all ' + dash.saved + ' in Scenarios' : '';
+    }
+  }
+
+  function renderPortfolioSnapshot(mode) {
     const root = $('#portfolio-kpis');
     if (!root) return;
-    const result = state.result, props = (result && result.properties) || [], inputs = state.inputs || {};
-    const roll = state.ownedResult;   // purchased-only portfolio — what roll-ups count
-    const metrics = roll && roll.metrics;
-    const ownedCount = roll ? roll.properties.length : 0;
-    const money = (v) => Number.isFinite(Number(v)) ? fmtMoney(Number(v)) : '—';
-    const weekly = metrics ? Number(metrics.weeklyOutOfPocket || 0) : null;
-    const annual = weekly === null ? null : weekly * 52;
-    const pporValue = Math.max(0, Number(inputs.pporValue) || 0);
-    const pporDebt = Math.max(0, Number(inputs.pporLoanBalance) || 0);
-    const totalPropertyAssets = (metrics ? Number(metrics.purchasePrice) || 0 : 0) + pporValue;
-    const cards = [
-      ['Total property assets', money(totalPropertyAssets), pporValue > 0 ? 'Investment properties + PPOR' : 'Investment property portfolio', 'blue'],
-      ['Investment debt', metrics ? money(metrics.ipLoanAmount) : '—', 'Investment-property loan exposure', 'violet'],
-      ['Cash required upfront', metrics ? money(metrics.initialCashInvested) : '—', 'Deposit and acquisition costs', 'amber'],
-      ['Annual after-tax position', annual === null ? '—' : (annual > 0 ? money(annual) + ' out' : money(Math.abs(annual)) + ' surplus'), 'Year one · weekly position × 52', annual === null ? 'neutral' : annual > 0 ? 'warn' : 'good'],
-      ['Gross rental yield', metrics ? fmtPct(metrics.grossYield || 0, 2) : '—', 'Combined scenario yield', 'teal'],
-      ['10-year projected equity', metrics ? money(metrics.tenYearEquity) : '—', 'Projected equity at year ten', metrics && metrics.tenYearEquity >= 0 ? 'good' : 'bad']
-    ];
-    root.innerHTML = cards.map(x => '<div class="portfolio-kpi ' + x[3] + '"><div class="portfolio-kpi-label">' + escapeHtml(x[0]) + '</div><div class="portfolio-kpi-value">' + escapeHtml(x[1]) + '</div><div class="portfolio-kpi-note">' + escapeHtml(x[2]) + '</div></div>').join('');
-    const context = $('#portfolio-snapshot-context');
-    if (context) context.textContent = (inputs.scenarioName || 'Unsaved scenario') +
-      (props.length !== ownedCount
-        ? ` — ${ownedCount} of ${props.length} counted (purchased only)`
-        : '');
-    const hero = $('#dashboard-hero-metrics');
-    if (hero) {
-      const count = ownedCount + (pporValue > 0 ? 1 : 0);
-      const investmentDebt = metrics ? Number(metrics.ipLoanAmount) || 0 : 0;
-      const firstProjection = roll && roll.rows && roll.rows[0] || {};
-      const projectedDebt = Number(firstProjection.totalDebt);
-      const totalDebt = Number.isFinite(projectedDebt) ? projectedDebt : investmentDebt + pporDebt;
-      const currentEquity = totalPropertyAssets - totalDebt;
-      const weeklyLabel = weekly === null ? '—' : (weekly > 0 ? money(weekly) + ' out' : money(Math.abs(weekly)) + ' surplus');
-      hero.innerHTML = [
-        ['Properties', String(count), pporValue > 0 ? 'Including your home' : 'Investment properties'],
-        ['Property assets', money(totalPropertyAssets), 'Entered purchase / home values'],
-        ['Total debt', money(totalDebt), 'Investment + home loans'],
-        ['Current model equity', money(currentEquity), 'Assets less entered debt'],
-        ['Weekly cash position', weeklyLabel, 'Year-one after-tax estimate']
-      ].map(item => '<div class="dashboard-hero-stat"><span>' + escapeHtml(item[0]) + '</span><strong>' + escapeHtml(item[1]) + '</strong><small>' + escapeHtml(item[2]) + '</small></div>').join('');
-    }
-
     const gallery = $('#dashboard-property-gallery');
     const propertyCount = $('#dashboard-property-count');
-    const portfolioHomes = [];
-    if (pporValue > 0) {
-      portfolioHomes.push({
-        kind: 'PPOR · HOME', label: inputs.pporAddress || 'Principal place of residence',
-        location: (inputs.pporAddressMeta && [inputs.pporAddressMeta.suburb, inputs.pporAddressMeta.state].filter(Boolean).join(', ')) || 'Your home',
-        value: pporValue, valueLabel: 'Entered home value', debt: pporDebt, equity: pporValue - pporDebt,
+    const context = $('#portfolio-snapshot-context');
+    const performance = $('#portfolio-performance');
+    if (mode !== 'open') {
+      root.innerHTML = '';
+      if (gallery) gallery.innerHTML = '';
+      if (propertyCount) propertyCount.textContent = '';
+      if (context) context.textContent = '';
+      if (performance) performance.innerHTML = '';
+      return;
+    }
+    const scope = dashScope();
+    const inputs = state.inputs || {};
+    const metrics = scope.result.metrics;
+    const money = (v) => (Number.isFinite(Number(v)) ? fmtMoney(Number(v)) : '—');
+    const pporValue = Math.max(0, Number(inputs.pporValue) || 0);
+    const hasHome = pporValue > 0;
+    // A home loan without a home value is the blank template, not a position.
+    const homeLoan = hasHome ? Math.max(0, Number(inputs.pporLoanBalance) || 0) : 0;
+    const perProp = scope.raw.map((raw, i) => ({ raw, m: (scope.result.properties[i] || {}).metrics || {} }));
+    const sum = (f) => perProp.reduce((s, p) => s + f(p), 0);
+    const ipLoans = sum((p) => Number(p.m.ipLoanAmount) || 0);
+    const equityBorrowed = sum((p) => Math.max(0, Number(p.raw.equityReleased) || 0));
+    const purchasePrices = sum((p) => Number(p.m.purchasePrice) || 0);
+    const assets = purchasePrices + pporValue;
+    const allLoans = ipLoans + equityBorrowed + homeLoan;
+    const equity = assets - allLoans;
+    const weekly = Number(metrics && metrics.weeklyOutOfPocket);
+    const annual = Number(metrics && -metrics.year1AfterTaxCashFlow);
+    const upfront = Number(metrics && metrics.initialCashInvested);
+    const pending = scope.total - scope.ownedCount;
+    const loanParts = [];
+    if (ipLoans) loanParts.push('IP loans ' + money(ipLoans));
+    if (equityBorrowed) loanParts.push('equity borrowed ' + money(equityBorrowed));
+    if (homeLoan) loanParts.push('home loan ' + money(homeLoan));
+    const cards = [
+      { label: 'Property value (entered)', value: money(assets),
+        note: purchasePrices && pporValue ? 'Purchase prices + client\'s home' : pporValue ? 'Client\'s home; no investment property entered' : 'Purchase prices' },
+      { label: 'All loans', value: money(allLoans),
+        note: loanParts.length ? loanParts.join(' + ') : 'No loans entered' },
+      { label: scope.projected ? 'Projected equity at purchase' : 'Model equity at purchase',
+        value: Number.isFinite(equity) ? signed(equity) : '—', note: 'Entered value less all loans', tone: equity >= 0 ? 'good' : 'bad' },
+      { label: 'Loan-to-value ratio', value: metrics && Number(metrics.ipLvrActual) ? fmtPct(Number(metrics.ipLvrActual), 1) : '—',
+        note: 'IP loans ÷ purchase prices' },
+      { label: 'After-tax cash, year 1', value: Number.isFinite(annual)
+          ? (annual > 0 ? money(annual) + ' out' : annual < 0 ? money(Math.abs(annual)) + ' surplus' : 'Break-even') : '—',
+        note: Number.isFinite(weekly) ? money(Math.abs(weekly)) + '/wk' : '—' },
+      { label: 'Cash in at purchase', value: upfront > 0 ? money(upfront) : (scope.projected ? 'None' : 'Purchased — no upfront cash'),
+        note: upfront > 0 ? 'Deposit, costs and any shortfall'
+          : equityBorrowed ? 'Funded with equity borrowed against the client\'s home' : 'Funded by the loan',
+        text: !(upfront > 0) },
+    ];
+    root.innerHTML = cards.map((c) => '<div class="portfolio-kpi ' + (c.tone || '') + '">' +
+      '<div class="portfolio-kpi-label">' + escapeHtml(c.label) + '</div>' +
+      '<div class="portfolio-kpi-value' + (c.text ? ' is-text' : '') + '">' + escapeHtml(c.value) + '</div>' +
+      '<div class="portfolio-kpi-note">' + escapeHtml(c.note) + '</div></div>').join('');
+    if (context) context.textContent = scope.projected
+      ? 'Projected — not yet purchased. Figures model this deal as if you bought it, from the values you entered.'
+      : 'Purchased properties at entered values' + (hasHome ? ', plus the client\'s home' : '') + ', not confirmed balances.' +
+        (pending ? ' ' + pending + (pending === 1 ? ' property is' : ' properties are') + ' not yet purchased and not counted here.' : '');
+
+    // Gallery: every property in the scenario (and the home), each with the
+    // figures that belong to it and only it.
+    const homes = [];
+    if (hasHome) {
+      homes.push({
+        kind: 'Home', label: inputs.pporAddress || 'Client\'s home',
+        location: dashPropPlace({ addressMeta: inputs.pporAddressMeta }) || 'Client\'s home',
         image: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=82',
-        note: 'Representative home image'
+        value: pporValue, valueLabel: 'Entered home value',
+        stats: [['Home loan', money(homeLoan)], ['Home equity', money(pporValue - homeLoan)]],
+        note: 'Equity before anything borrowed for investments. Representative image.',
       });
     }
-    props.forEach((p, i) => {
-      const raw = inputs.properties && inputs.properties[i] || {}, m = p.metrics || {};
-      const photoSet = [
-        'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=82',
-        'https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=900&q=82',
-        'https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=900&q=82',
-        'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=900&q=82'
-      ];
-      portfolioHomes.push({
-        kind: 'INVESTMENT PROPERTY', label: raw.label || raw.address || ('Investment property ' + (i + 1)),
+    const photoSet = [
+      'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=82',
+      'https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=900&q=82',
+      'https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=900&q=82',
+      'https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=900&q=82',
+    ];
+    (inputs.properties || []).forEach((raw, i) => {
+      const m = (state.result.properties[i] || {}).metrics || {};
+      const bought = (raw.ownershipStatus || 'considering') === 'purchased';
+      const stats = [['IP loan', money(m.ipLoanAmount)]];
+      if (Number(raw.equityReleased) > 0) stats.push(['Borrowed on the client\'s home', money(raw.equityReleased)]);
+      stats.push([bought ? 'Equity at year 10' : 'Projected equity, year 10', money(m.tenYearEquity)],
+        [bought ? 'Gross yield' : 'Projected gross yield', m.grossYield == null ? '—' : fmtPct(m.grossYield, 2)]);
+      homes.push({
+        kind: 'Investment property', label: raw.label || raw.address || ('Investment property ' + (i + 1)),
         location: (raw.addressMeta && [raw.addressMeta.suburb, raw.addressMeta.state].filter(Boolean).join(', ')) || raw.address || 'Location not added',
-        status: p.ownershipStatus || 'considering',
+        status: bought ? null : (raw.ownershipStatus || 'considering'),
+        image: photoSet[i % photoSet.length],
         value: Number(m.purchasePrice || raw.purchasePrice || 0), valueLabel: 'Purchase price',
-        debt: Number(m.ipLoanAmount || 0), equity: Number(m.tenYearEquity || 0),
-        yield: m.grossYield, cash: m.weeklyOutOfPocket,
-        image: photoSet[i % photoSet.length], note: 'Representative property image'
+        stats, note: 'Representative property image.',
       });
     });
-    if (propertyCount) propertyCount.textContent = portfolioHomes.length + (portfolioHomes.length === 1 ? ' property' : ' properties');
-    if (gallery) gallery.innerHTML = portfolioHomes.length ? portfolioHomes.map((p, i) =>
-      '<article class="dashboard-home-card">' +
-        '<div class="dashboard-home-photo"><img src="' + p.image + '" alt="Representative exterior of ' + escapeHtml(p.label) + '" loading="lazy"><span class="dashboard-home-kind">' + escapeHtml(p.kind) + '</span></div>' +
+    if (propertyCount) propertyCount.textContent = homes.length + (homes.length === 1 ? ' property' : ' properties');
+    if (gallery) gallery.innerHTML = homes.length ? homes.map((p) =>
+      '<article class="dashboard-home-card' + (p.status ? ' is-projected' : '') + '">' +
+        '<div class="dashboard-home-photo"><img src="' + p.image + '" alt="Representative exterior for ' + escapeHtml(p.label) + '" loading="lazy"><span class="dashboard-home-kind">' + escapeHtml(p.kind) + '</span></div>' +
         '<div class="dashboard-home-content"><div class="dashboard-home-title">' + escapeHtml(p.label) +
-        (p.status && p.status !== 'purchased' ? ' <span class="status-chip ' + p.status + '">' + STATUS_LABELS[p.status] + '</span>' : '') +
+        (p.status ? ' <span class="status-chip ' + p.status + '">' + STATUS_LABELS[p.status] + '</span>' : '') +
         '</div><div class="dashboard-home-location">' + escapeHtml(p.location) + '</div>' +
-        '<div class="dashboard-home-value">' + money(p.value) + '</div><div class="dashboard-home-value-label">' + escapeHtml(p.valueLabel || 'Entered value') + '</div><div class="dashboard-home-stats">' +
-        '<span><small>' + (p.kind.startsWith('PPOR') ? 'Mortgage' : 'Loan balance') + '</small><strong>' + money(p.debt) + '</strong></span>' +
-        '<span><small>' + (p.kind.startsWith('PPOR') ? 'Current equity' : '10-yr projected equity') + '</small><strong>' + money(p.equity) + '</strong></span>' +
-        (p.yield != null ? '<span><small>Gross yield</small><strong>' + fmtPct(p.yield, 2) + '</strong></span>' : (p.cash != null ? '<span><small>Weekly cash flow</small><strong>' + (p.cash > 0 ? '−' : '+') + money(Math.abs(p.cash)) + '</strong></span>' : '')) +
-        '</div><div class="dashboard-home-note">' + p.note + '</div></div></article>'
-    ).join('') : '<div class="empty-note">Add your PPOR value or an investment property to build your portfolio view.</div>';
+        '<div class="dashboard-home-value">' + escapeHtml(money(p.value)) + '</div><div class="dashboard-home-value-label">' + escapeHtml(p.valueLabel) + '</div>' +
+        '<div class="dashboard-home-stats">' + p.stats.map((s) => '<span><small>' + escapeHtml(s[0]) + '</small><strong>' + escapeHtml(s[1]) + '</strong></span>').join('') + '</div>' +
+        '<div class="dashboard-home-note">' + escapeHtml(p.note) + '</div></div></article>'
+    ).join('') : '<div class="empty-note">Add the client\'s home value or an investment property in Investment inputs to build this view.</div>';
 
-    const ranked = props.map((p, i) => {
+    const ranked = (state.result.properties || []).map((p, i) => {
       const m = p.metrics || {}, raw = inputs.properties && inputs.properties[i] || {};
       return { label: raw.label || raw.address || ('Property ' + (i + 1)), cash: Number(m.year1AfterTaxCashFlow || 0), yield: m.grossYield };
     }).sort((x, y) => y.cash - x.cash);
-    const performance = $('#portfolio-performance');
     if (performance) performance.innerHTML = ranked.length ? ranked.map((p, i) =>
       '<div class="performance-row"><span class="performance-rank">' + (i + 1) + '</span><span class="performance-name">' + escapeHtml(p.label) + '</span><span class="performance-yield">' + (p.yield == null ? '—' : fmtPct(p.yield, 2)) + '</span><strong class="' + (p.cash >= 0 ? 'positive' : 'negative') + '">' + (p.cash >= 0 ? '+' : '−') + fmtMoney(Math.abs(p.cash)) + '/yr</strong></div>'
     ).join('') : '<div class="empty-note">Add an investment property to see its performance here.</div>';
-
-    const health = $('#dashboard-health');
-    if (health) {
-      const lvr = metrics && Number.isFinite(Number(metrics.ipLvrActual)) ? fmtPct(metrics.ipLvrActual, 1) : '—';
-      const yieldValue = metrics ? fmtPct(metrics.grossYield || 0, 2) : '—';
-      const cashValue = annual === null ? '—' : (annual > 0 ? money(annual) + ' required' : money(Math.abs(annual)) + ' surplus');
-      const warningCount = (result && result.warnings || []).length;
-      health.innerHTML = '<div class="dashboard-health-head"><strong>Portfolio health &amp; model checks</strong><span>' + (warningCount ? warningCount + ' items to review' : 'No calculation warnings') + '</span></div>' +
-        '<div class="dashboard-health-grid">' +
-        '<div><small>Investment LVR</small><strong>' + escapeHtml(lvr) + '</strong></div>' +
-        '<div><small>Gross rental yield</small><strong>' + escapeHtml(yieldValue) + '</strong></div>' +
-        '<div><small>Annual after-tax cash</small><strong>' + escapeHtml(cashValue) + '</strong></div>' +
-        '</div>';
-    }
-
-    const alerts = $('#portfolio-alerts'), warnings = (result && result.warnings || []).slice(0, 4);
-    if (alerts) alerts.innerHTML = warnings.length ? warnings.map(w => '<div class="portfolio-alert"><span class="alert-dot"></span><span>' + escapeHtml(w) + '</span></div>').join('') : '<div class="portfolio-clear"><span>✓</span><div><strong>No calculation warnings</strong><small>Confirm assumptions with your lender and tax adviser before making decisions.</small></div></div>';
   }
+
   function renderDashboardMarketIntel() {
     const root = $('#dashboard-market-intel');
     if (!root) return;
@@ -2274,9 +2617,11 @@
           items.push(addItem('Council reference', parcel.propertyNumber || 'Not available', 'Vicmap property attribute'));
           items.push(addItem('Bushfire prone', bushfireLabel(intelData), 'CFA designated BPA · Victoria'));
         } else if (intelData && parcel) {
-          items.push(addItem('Land parcel area', parcel.areaSqm ? fmtNum(parcel.areaSqm) + ' m²' : 'Not returned', 'Queensland Government spatial data'));
-          items.push(addItem('Lot / plan', parcel.lotPlan || 'Not returned', 'Queensland cadastral record'));
-          items.push(addItem('Local government', parcel.lga || 'Not returned', 'Queensland Government'));
+          const src = (intelData.sources || []).map((s) => s.label).filter(Boolean).join(' · ')
+            || 'State government open data';
+          items.push(addItem('Land parcel area', parcel.areaSqm ? fmtNum(parcel.areaSqm) + ' m²' : 'Not returned', src));
+          items.push(addItem('Lot / plan', parcel.lotPlan || 'Not returned', src));
+          items.push(addItem('Local government', parcel.lga || 'Not returned', src));
         } else if (intelData) {
           items.push(addItem('Property parcel', 'Not matched', 'No parcel at this coordinate'));
         } else if (intel.loadErrors[key]) {
@@ -2357,7 +2702,7 @@
           <div class="prop-addr">${escapeHtml(it.address || it.scenarioName)}</div>
           <div class="prop-sub">${escapeHtml([it.suburb, it.scenarioName].filter(Boolean).join(' · '))}</div>
         </div>
-        <button class="icon-btn" data-dash-focus-clear title="Clear focus">&times;</button>
+        <button class="icon-btn" data-dash-focus-clear title="Clear focus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="dash-focus-body">
         ${scoreRing(it.score)}
@@ -2405,81 +2750,27 @@
         if (f && f.scenarioId !== undefined && f.index !== undefined) dash.focus = f;
       } catch (e) { dash.focus = null; }
     }
-    const items = dash.items;
-    const scored = items.filter((i) => i.score !== null && i.score !== undefined);
-    const avg = scored.length
-      ? scored.reduce((s, i) => s + i.score, 0) / scored.length : null;
-    const best = scored.length
-      ? scored.reduce((a, b) => (b.score > a.score ? b : a)) : null;
-    const week = Date.now() - 7 * 86400000;
-    const thisWeek = items.filter((i) => new Date(i.updatedAt || i.createdAt || 0).getTime() > week).length;
-    const cur = state.result ? state.result.metrics : null;
-    const curProps = (state.result && state.result.properties) || [];
-    const portfolioValue = curProps.reduce((s, p) => s + ((p.metrics && p.metrics.purchasePrice) || 0), 0);
-    const avgYield = curProps.length
-      ? curProps.reduce((s, p) => s + ((p.metrics && p.metrics.grossYield) || 0), 0) / curProps.length : 0;
+    const mode = dashMode(list);
+    const section = $('#section-overview');
+    if (section) section.dataset.mode = mode;
+    renderDashHead(mode);
+    renderDashVerdict(mode);
+    renderDashAttention(mode);
+    renderDashResume();
+    renderPortfolioSnapshot(mode);
+    renderDashLibrary();
+    renderDashFocus();
+  }
 
-    const stats = [
-      {
-        label: 'Properties analysed',
-        icon: 'home',
-        value: String(items.length),
-        foot: thisWeek
-          ? `+${thisWeek} this week`
-          : (items.length ? 'Active research phase' : 'Nothing analysed yet'),
-        footGood: thisWeek > 0,
-      },
-      {
-        label: 'Avg investment score',
-        icon: 'pulse',
-        value: avg === null ? '—' : String(Math.round(avg)),
-        bar: avg === null ? null : avg,
-        foot: avg === null ? 'Needs suburb data to score' : (items.length ? 'across ' + scored.length + ' scored' : ''),
-      },
-      {
-        label: 'Best score',
-        icon: 'trophy',
-        value: best ? best.score.toFixed(1) : '—',
-        valueClass: best ? 'amber' : '',
-        pill: best ? 'TOP' : '',
-        foot: best ? best.address : 'No scored properties yet',
-      },
-      {
-        label: 'Purchase value',
-        icon: 'calendar',
-        value: cur ? fmtMoney(portfolioValue) : '—',
-        foot: cur
-          ? `${curProps.length} propert${curProps.length === 1 ? 'y' : 'ies'} · avg yield ${fmtPct(avgYield, 2)}`
-          : 'Current scenario purchase total',
-      },
-    ];
-
-    $('#dash-stats').innerHTML = stats.map((s) => `
-      <div class="stat-card">
-        ${statChip(s.icon, s.label === 'Best score' ? 'amber' : s.label === 'Purchase value' ? 'blue' : s.label === 'Avg investment score' ? 'green' : '')}
-        <div class="stat-label">${escapeHtml(s.label)}</div>
-        <div class="stat-value ${s.valueClass || ''}">${escapeHtml(s.value)}${s.pill ? ` <span class="pill">${s.pill}</span>` : ''}</div>
-        ${s.bar !== null && s.bar !== undefined
-          ? `<div class="stat-bar"><span style="width:${Math.max(2, Math.min(100, s.bar))}%"></span></div>` : ''}
-        <div class="stat-foot">${escapeHtml(s.foot)}</div>
-      </div>`).join('');
-
-    // ---- recent activity ----
-    const activity = (list || []).slice(0, 6).map((s) => {
-      const created = s.createdAt && s.updatedAt && s.createdAt === s.updatedAt;
-      return `<div class="activity-row">
-        <span class="activity-icon">${dashIcon(created ? 'home' : 'edit')}</span>
-        <span class="activity-text">
-          <span class="activity-title"><a data-dash-load="${s.id}">${created ? 'Added' : 'Updated'} ${escapeHtml(s.address || s.name)}</a></span>
-          <span class="activity-time">${escapeHtml(fmtWhen(s.updatedAt || s.createdAt))} · ${escapeHtml(s.name)}</span>
-        </span>
-      </div>`;
-    }).join('');
-    $('#dash-activity').innerHTML = activity
-      || '<div class="empty-note">No saved properties yet — set one up in Inputs and hit Save.</div>';
-
-    // ---- property cards ----
-    $('#dash-props').innerHTML = items.map((it, i) => `
+  function renderDashLibrary() {
+    const props = $('#dash-props'), showing = $('#dash-showing');
+    if (!props) return;
+    props.removeAttribute('aria-busy');
+    let emptyMsg = 'No saved properties yet. Add one in <b>Investment inputs</b> and save it — it will show up here with its score.';
+    if ((state.scenarioList || []).length && dashFiltersActive()) {
+      emptyMsg = 'No properties match these filters. <button class="link-btn" type="button" data-dash-filter-clear>Clear filters</button>';
+    }
+    props.innerHTML = dash.items.map((it, i) => `
       <div class="prop-card" draggable="true" data-drag-scenario="${it.scenarioId}" data-drag-index="${it.index}">
         <div class="prop-hero ${i % 3 === 1 ? 'alt' : i % 3 === 2 ? 'deep' : ''}">
           <span class="prop-pin">${dashIcon('pin')}</span>
@@ -2487,6 +2778,11 @@
           <div class="prop-sub">${escapeHtml([it.suburb, it.scenarioName].filter(Boolean).join(' · '))}</div>
         </div>
         <div class="prop-body">
+          <div class="prop-meta">
+            <select class="prop-stage" data-dash-stage="${it.scenarioId}" aria-label="Stage for ${escapeHtml(it.address || it.scenarioName)}">${stageOptionsHtml(it.ownershipStatus)}</select>
+            <select class="prop-client" data-dash-client="${it.scenarioId}" aria-label="Client for ${escapeHtml(it.address || it.scenarioName)}"><option value="">Deal pool</option>${clientOptionsHtml(it.clientId)}</select>
+            <button type="button" class="prop-source ${it.sourceNotes ? '' : 'empty'}" data-dash-source="${it.scenarioId}" title="Source / from whom — private, never shown to clients">${dashIcon('lock')}<span>${it.sourceNotes ? escapeHtml(it.sourceNotes) : 'Add source'}</span></button>
+          </div>
           <div class="prop-score-row">
             ${scoreRing(it.score)}
             <div>
@@ -2498,42 +2794,27 @@
           <div class="prop-stats">
             <div class="prop-stat"><div class="k">Purchase price</div><div class="v">${fmtMoney(it.price)}</div></div>
             <div class="prop-stat"><div class="k">Gross yield</div><div class="v">${it.grossYield === null || it.grossYield === undefined ? '—' : fmtPct(it.grossYield, 2)}</div></div>
-            <div class="prop-stat"><div class="k">Weekly position</div><div class="v">${it.weekly === null || it.weekly === undefined ? '—' : (it.weekly > 0 ? 'Out of pocket ' + fmtMoney(it.weekly) : it.weekly < 0 ? 'Surplus ' + fmtMoney(Math.abs(it.weekly)) : 'Break-even')}</div></div>
-            <div class="prop-stat"><div class="k">10-yr equity</div><div class="v">${it.equity === null || it.equity === undefined ? '—' : fmtMoney(it.equity)}</div></div>
+            <div class="prop-stat"><div class="k">After-tax cost /wk</div><div class="v">${it.weekly === null || it.weekly === undefined ? '—' : (it.weekly > 0 ? 'Out of pocket ' + fmtMoney(it.weekly) : it.weekly < 0 ? 'Surplus ' + fmtMoney(Math.abs(it.weekly)) : 'Break-even')}</div></div>
+            <div class="prop-stat"><div class="k">Equity at year 10</div><div class="v">${it.equity === null || it.equity === undefined ? '—' : fmtMoney(it.equity)}</div></div>
           </div>
           <div class="prop-card-actions">
-            <button data-dash-load="${it.scenarioId}">Open</button>
-            <button data-dash-focus="${it.scenarioId}" data-dash-index="${it.index}">Focus</button>
-            <button class="primary" data-dash-property="${it.scenarioId}" data-dash-index="${it.index}">Analyse</button>
+            <button type="button" data-dash-load="${it.scenarioId}">Open</button>
+            <button type="button" data-dash-focus="${it.scenarioId}" data-dash-index="${it.index}">Focus</button>
+            <button type="button" class="primary" data-dash-property="${it.scenarioId}" data-dash-index="${it.index}">Analyse</button>
           </div>
         </div>
       </div>`).join('')
-      || `<div class="empty-note">No properties analysed yet. Add one in <b>Inputs</b> and save it — it will show up here with its score.</div>`;
-
-    // ---- score distribution ----
-    const bins = [
-      { label: '0-40', min: -0.01, max: 40 },
-      { label: '41-60', min: 40, max: 60 },
-      { label: '61-80', min: 60, max: 80 },
-      { label: '81-100', min: 80, max: 100.01 },
-    ];
-    const counts = bins.map((b) => scored.filter((s) => s.score > b.min && s.score <= b.max).length);
-    drawChart('chart-dash-scores', {
-      type: 'bar',
-      data: {
-        labels: bins.map((b) => b.label),
-        datasets: [{
-          label: 'Properties',
-          data: counts,
-          backgroundColor: bins.map((_, i) => [COLORS.red, COLORS.amber, COLORS.pri, COLORS.green][i]),
-          borderRadius: 6,
-          maxBarThickness: 72,
-        }],
-      },
-      options: baseOpts((v) => fmtNum(v)),
-    });
-    renderDashFocus();
-    renderPortfolioSnapshot();
+      || `<div class="empty-note">${emptyMsg}</div>`;
+    if (showing) {
+      const total = dash.saved || 0, n = dash.visibleCount || 0;
+      const bits = [];
+      if (dashFiltersActive()) bits.push(n + ' of ' + total + ' properties match');
+      if (n > DASH_LIMIT) bits.push('showing the ' + DASH_LIMIT + ' most recent — refine the search or filters');
+      showing.innerHTML = bits.map((b) => '<span>' + b + '</span>').join('')
+        + (dash.filters.client && dash.filters.client !== 'none'
+          ? '<button class="link-btn" type="button" data-go="clients" data-cl-open-id="' + Number(dash.filters.client) + '">Open client page</button>' : '')
+        + (dashFiltersActive() ? '<button class="link-btn" type="button" data-dash-filter-clear>Clear filters</button>' : '');
+    }
   }
 
   function wireDashboard() {
@@ -2544,6 +2825,31 @@
     });
     const refresh = $('#dash-refresh');
     if (refresh) refresh.addEventListener('click', () => loadDashboard(true));
+    const fq = $('#dash-filter-q'), fc = $('#dash-filter-client'), fs = $('#dash-filter-stage');
+    if (fq && fc && fs) {
+      fq.value = dash.filters.q;
+      fc.value = dash.filters.client || '';
+      fs.value = dash.filters.stage;
+      let deb = 0;
+      fq.addEventListener('input', () => {
+        clearTimeout(deb);
+        deb = setTimeout(() => { dash.filters.q = fq.value; saveDashFilters(); loadDashboard(); }, 200);
+      });
+      fc.addEventListener('change', () => { dash.filters.client = fc.value; saveDashFilters(); loadDashboard(); });
+      fs.addEventListener('change', () => { dash.filters.stage = fs.value; saveDashFilters(); loadDashboard(); });
+    }
+    const filterClear = $('#dash-filter-clear');
+    if (filterClear) filterClear.addEventListener('click', clearDashFilters);
+    ['#scenario-source', '#scenario-client'].forEach((sel) => {
+      const el = $(sel);
+      if (el) ['input', 'change'].forEach((evt) => el.addEventListener(evt, markEdited));
+    });
+    document.addEventListener('change', (ev) => {
+      const pick = ev.target.closest('[data-dash-client]');
+      if (pick) { setDashClient(Number(pick.dataset.dashClient), pick.value); return; }
+      const st = ev.target.closest('[data-dash-stage]');
+      if (st) setDashStage(Number(st.dataset.dashStage), st.value);
+    });
     const openInputs = () => {
       const a = document.querySelector('#nav a[data-target="inputs"]');
       if (a) a.click();
@@ -2586,6 +2892,14 @@
       const foc = ev.target.closest('[data-dash-focus]');
       if (foc) { setDashFocus(foc.dataset.dashFocus, foc.dataset.dashIndex); return; }
       if (ev.target.closest('[data-dash-focus-clear]')) { clearDashFocus(); return; }
+      if (ev.target.closest('[data-dash-filter-clear]')) { clearDashFilters(); return; }
+      const src = ev.target.closest('[data-dash-source]');
+      if (src) { editDashSource(Number(src.dataset.dashSource)); return; }
+      const clGo = ev.target.closest('[data-cl-open-id]');
+      if (clGo) { clCache.selected = Number(clGo.dataset.clOpenId); clCache.newLink = null; }
+      const go = ev.target.closest('[data-go]');
+      if (go) { goSection(go.dataset.go); return; }
+      if (ev.target.closest('[data-dash-retry]')) { loadDashboard(true); return; }
     });
 
     // Focus-slot drag & drop (native HTML5 DnD, no library).
@@ -3202,13 +3516,13 @@
     const { lat, lon } = d.coords;
     const pt = [lat, lon];
     intel.marker = L.circleMarker(pt, {
-      radius: 7, color: '#e11d48', weight: 3, fillColor: '#e11d48', fillOpacity: 0.35,
+      radius: 7, color: COLORS.amber, weight: 3, fillColor: COLORS.amber, fillOpacity: 0.35,
     }).addTo(intel.map);
 
     const poly = esriPolygonToGeoJSON(d.parcelGeometry);
     if (poly) {
       const layer = L.geoJSON(poly, {
-        style: { color: cssVar('--pri') || '#6366f1', weight: 3, fillOpacity: 0.12 },
+        style: { color: cssVar('--pri') || '#1b7a4b', weight: 3, fillOpacity: 0.12 },
       });
       intel.parcel.addLayer(layer);
       intel.map.fitBounds(layer.getBounds().pad(0.35));
@@ -3294,6 +3608,28 @@
     charts[id] = new Chart(el, config);
   }
 
+  // Text alternative for a chart: a spoken summary on the canvas and a
+  // collapsed data table beside it.
+  function chartAlt(id, summary, head, body) {
+    const canvas = document.getElementById(id);
+    if (!canvas) return;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', summary);
+    const box = canvas.closest('.chart-box') || canvas.parentElement;
+    let details = box.nextElementSibling;
+    if (!details || !details.classList.contains('chart-alt')) {
+      details = document.createElement('details');
+      details.className = 'chart-alt';
+      box.insertAdjacentElement('afterend', details);
+    }
+    if (!body.length) { details.innerHTML = ''; return; }
+    const cell = (c, rowHead) => (rowHead ? '<th scope="row">' + c + '</th>' : '<td>' + c + '</td>');
+    details.innerHTML = '<summary>View as table</summary><div class="table-wrap"><table><thead><tr>' +
+      head.map((h) => '<th scope="col">' + h + '</th>').join('') + '</tr></thead><tbody>' +
+      body.map((r) => '<tr>' + r.map((c, i) => cell(c, i === 0)).join('') + '</tr>').join('') +
+      '</tbody></table></div>';
+  }
+
   // Charts inside the collapsed dashboard details panel are initially measured
   // at zero width. Resize them after the user expands the panel.
   document.querySelectorAll('.dashboard-secondary-details details').forEach((details) => {
@@ -3307,25 +3643,30 @@
     });
   });
 
-  const COLORS = {
-    pri: '#6366f1', red: '#f43f5e', green: '#10b981', amber: '#f59e0b',
-    purple: '#8b5cf6', teal: '#14b8a6', gray: '#94a3b8', pink: '#ec4899',
-  };
-
+  // Read at draw time so a theme switch recolours the charts with the page.
   const cssVar = (name) =>
     getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const COLORS = {
+    get ink() { return cssVar('--chart-ink') || '#2b2724'; },
+    get good() { return cssVar('--chart-good') || '#15703f'; },
+    get bad() { return cssVar('--chart-bad') || '#b91c1c'; },
+    get amber() { return cssVar('--chart-amber') || '#a8641a'; },
+    get slate() { return cssVar('--chart-slate') || '#4a6484'; },
+    get sand() { return cssVar('--chart-sand') || '#8a7d70'; },
+  };
+  Chart.defaults.font.family = (cssVar('--font-sans') || 'system-ui, sans-serif').replace(/\s+/g, ' ');
 
   const baseOpts = (yFmt = fmtMoney) => {
-    const tick = cssVar('--chart-tick') || '#64748b';
-    const grid = cssVar('--chart-grid') || 'rgba(15, 23, 42, 0.08)';
+    const tick = cssVar('--chart-tick') || '#6b6560';
+    const grid = cssVar('--chart-grid') || 'rgba(43, 39, 36, 0.08)';
     return {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { labels: { color: tick, boxWidth: 12, font: { size: 11 } } } },
+      plugins: { legend: { labels: { color: tick, boxWidth: 12, font: { size: 13 } } } },
       scales: {
-        x: { ticks: { color: tick, font: { size: 11 } }, grid: { color: grid } },
-        y: { ticks: { color: tick, font: { size: 11 }, callback: (v) => yFmt(v) }, grid: { color: grid } },
+        x: { ticks: { color: tick, font: { size: 13 } }, grid: { color: grid } },
+        y: { ticks: { color: tick, font: { size: 13 }, callback: (v) => yFmt(v) }, grid: { color: grid } },
       },
     };
   };
@@ -3351,7 +3692,7 @@
 
 
   // Decision panels — concise, data-led guidance for each major workflow.
-  function decisionPanel(id, eyebrow, title, body, stats) {
+  function decisionPanel(id, title, body, stats) {
     const host = document.getElementById(id);
     if (!host) return;
     let panel = host.querySelector(':scope > .decision-panel');
@@ -3360,9 +3701,10 @@
       panel.className = 'decision-panel';
       host.insertBefore(panel, host.children[1] || null);
     }
+    const head = host.querySelector(':scope > .page-head');
+    if (head) head.after(panel);
     panel.innerHTML = `
       <div class="decision-panel-copy">
-        <div class="decision-eyebrow">${escapeHtml(eyebrow)}</div>
         <h2>${escapeHtml(title)}</h2>
         <p>${escapeHtml(body)}</p>
       </div>
@@ -3387,7 +3729,7 @@
     const x = propView.exit || state.result.exit || {};
     const suburb = currentSuburb();
 
-    decisionPanel('section-inputs','SETUP CHECKPOINT','Your investment at a glance',
+    decisionPanel('section-inputs','Your investment at a glance',
       'A live summary of the assumptions currently driving the model. Change any input below and the figures recalculate automatically.',
       [
         {label:'Purchase price',value:fmtMoney(m.purchasePrice)},
@@ -3396,7 +3738,7 @@
         {label:'Gross yield',value:fmtPct(m.grossYield)}
       ]);
 
-    decisionPanel('section-property','PROPERTY PROFILE',propName,
+    decisionPanel('section-property',propName,
       p.address ? 'Address and government spatial layers are used to build this property view. Treat missing layers as unknown, not as a clear result.' : 'Add and locate the full property address in Investment Inputs to load parcel and Queensland spatial information.',
       [
         {label:'Address',value:p.address || 'Not entered'},
@@ -3404,7 +3746,7 @@
         {label:'Map layers',value:'Parcel · flood · bushfire',note:'Availability depends on location'}
       ]);
 
-    decisionPanel('section-area','SUBURB RESEARCH',suburb ? suburb.name + ' · ' + suburb.postcode : 'Select a suburb to begin',
+    decisionPanel('section-area',suburb ? suburb.name + ' · ' + suburb.postcode : 'Select a suburb to begin',
       suburb ? 'Use the score as a screening aid, then validate the underlying sales, rental evidence and risk factors before making an offer.' : 'Choose the suburb in Investment Inputs. Market indicators and the investment score will appear here when reference data is available.',
       suburb ? [
         {label:'Median price',value:suburb.medianPrice ? fmtMoney(suburb.medianPrice) : 'No data'},
@@ -3413,7 +3755,7 @@
         {label:'5-year growth',value:suburb.growth5yrPct != null ? suburb.growth5yrPct.toFixed(1)+'%' : 'No data'}
       ] : []);
 
-    decisionPanel('section-cashflow','CASH FLOW DECISION','What does it cost to hold?',
+    decisionPanel('section-cashflow','What does it cost to hold?',
       'Positive after-tax cash flow is a surplus; negative cash flow means cash you need to contribute. Select a year below to inspect every line item.',
       [
         {label:'Year 1 after-tax',value:signed(first.afterTaxCashFlow || 0)},
@@ -3422,7 +3764,7 @@
         {label:'Annual operating costs',value:fmtMoney(first.operatingExpenses || 0)}
       ]);
 
-    decisionPanel('section-projections','LONG-TERM OUTLOOK','Where could the investment be heading?',
+    decisionPanel('section-projections','Where could the investment be heading?',
       'The model compares projected property value with debt over your selected holding period. These are assumptions-based projections, not forecasts.',
       [
         {label:'Ending property value',value:fmtMoney(last.propertyValue || 0)},
@@ -3431,7 +3773,7 @@
         {label:'Cumulative after-tax CF',value:signed(last.cumulativeAfterTaxCashFlow || 0)}
       ]);
 
-    decisionPanel('section-exit','EXIT CHECKPOINT','What might you walk away with?',
+    decisionPanel('section-exit','What might you walk away with?',
       'Estimated proceeds are shown after selling costs, CGT and loan payouts. Review the cost-base working and tax assumptions below before relying on the result.',
       [
         {label:'Sale price',value:fmtMoney(x.salePrice || 0)},
@@ -3441,7 +3783,7 @@
       ]);
 
     const compare = state.compareData || [];
-    decisionPanel('section-scenarios','DECISION COMPARISON','Compare the trade-offs, not just the purchase price',
+    decisionPanel('section-scenarios','Compare the trade-offs, not just the purchase price',
       'Select up to three saved scenarios below. Focus on upfront cash, ongoing contribution, equity and estimated exit position together.',
       [
         {label:'Selected scenarios',value:String(compare.length)+'/3'},
@@ -3464,7 +3806,7 @@
     }
     renderRateFoot();
     renderWarnings();
-    renderPortfolioSnapshot();
+    if ($('#section-overview').classList.contains('active')) renderDashboard(state.scenarioList || []);
     renderDashboardMarketIntel();
     renderOverview();
     renderArea();
@@ -3485,7 +3827,7 @@
     { match: 'DTI comfort limit', section: 'borrowing' },
     { match: 'Surplus is negative', section: 'borrowing' },
     { match: 'Funding shortfall', field: 'equityReleased', prop: true },
-    { match: '80% of your PPOR', field: 'pporValue' },
+    { match: "80% of the client's PPOR", field: 'pporValue' },
     { match: 'loan tracing', field: 'equityLoanPurposePercent' },
     { match: 'LVR above 95%', field: 'ipLvr', prop: true },
     { match: 'half-share', field: 'ownershipType' },
@@ -3606,13 +3948,13 @@
       `<span class="prop-tab ${state.inputTab === val ? 'active' : ''}" data-prop-tab="${val}">${label}</span>`;
     const ipTabs = props.map((p, i) => {
       const remove = !opts.selector && props.length > 1
-        ? `<button class="prop-remove" data-prop-remove="${i}" title="Remove this property">×</button>`
+        ? `<button class="prop-remove" data-prop-remove="${i}" title="Remove this property"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`
         : '';
       return `<span class="prop-tab ${state.inputTab === i ? 'active' : ''} ${warns.has(i) ? 'has-warn' : ''}" data-prop-tab="${i}">${escapeHtml(ipLabel(p, i))}${remove}</span>`;
     }).join('');
     if (opts.selector) return ipTabs; // intel strip: investment properties only
     const atCap = props.length >= E.MAX_PROPERTIES;
-    return plain('portfolio', 'Portfolio') + plain('ppor', 'PPOR') + ipTabs +
+    return plain('portfolio', 'Client') + plain('ppor', 'PPOR') + ipTabs +
       `<button class="prop-tab prop-tab-add" data-prop-add ${atCap ? 'disabled' : ''}>+ Add property</button>`;
   }
 
@@ -3632,7 +3974,7 @@
     const done=v=>v!==''&&v!==null&&v!==undefined&&v!==0;
     const count=fields.filter(x=>done(data[x[0]])).length, pct=Math.round(count/fields.length*100);
     const active=state.inputTab==='portfolio'?'portfolio':state.inputTab==='ppor'?'ppor':'property';
-    host.innerHTML='<div class="input-guide-head"><div><div class="page-eyebrow">GUIDED SETUP</div><h2>Build your investment scenario</h2><p>Start with the essentials. Advanced assumptions stay available when you need them.</p></div><div class="guide-progress"><strong>'+pct+'%</strong><span>'+count+' of '+fields.length+' essentials set</span><i><b style="width:'+pct+'%"></b></i></div></div><div class="guide-steps"><button type="button" data-guide-step="portfolio" class="'+(active==='portfolio'?'active':'')+'"><span>01</span><strong>Portfolio</strong><small>Ownership, income &amp; hold period</small></button><button type="button" data-guide-step="ppor" class="'+(active==='ppor'?'active':'')+'"><span>02</span><strong>Home &amp; equity</strong><small>PPOR value and funding</small></button><button type="button" data-guide-step="property" class="'+(active==='property'?'active':'')+'"><span>03</span><strong>Investment property</strong><small>Address, price and rental income</small></button></div><div class="guide-checklist">'+fields.map(x=>'<span class="'+(done(data[x[0]])?'done':'')+'">'+(done(data[x[0]])?'✓':'○')+' '+x[1]+'</span>').join('')+'</div>';
+    host.innerHTML='<div class="input-guide-head"><div><h2>Build the client&rsquo;s deal</h2><p>Start with the essentials. Advanced assumptions stay available when you need them.</p></div><div class="guide-progress"><strong>'+pct+'%</strong><span>'+count+' of '+fields.length+' essentials set</span><i><b style="width:'+pct+'%"></b></i></div></div><div class="guide-steps"><button type="button" data-guide-step="portfolio" class="'+(active==='portfolio'?'active':'')+'"><span>01</span><strong>Client</strong><small>Ownership, income &amp; hold period</small></button><button type="button" data-guide-step="ppor" class="'+(active==='ppor'?'active':'')+'"><span>02</span><strong>Home &amp; equity</strong><small>PPOR value and funding</small></button><button type="button" data-guide-step="property" class="'+(active==='property'?'active':'')+'"><span>03</span><strong>Investment property</strong><small>Address, price and rental income</small></button></div><div class="guide-checklist">'+fields.map(x=>'<span class="'+(done(data[x[0]])?'done':'')+'">'+(done(data[x[0]])?'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg>')+' '+x[1]+'</span>').join('')+'</div>';
     host.querySelectorAll('[data-guide-step]').forEach(btn=>btn.addEventListener('click',()=>{const step=btn.dataset.guideStep;setActiveTab(step==='portfolio'?'portfolio':step==='ppor'?'ppor':0);}));
   }
 
@@ -3681,6 +4023,7 @@
     clone.ownershipStatus = 'considering';
     props.push(clone);
     saveDraft();
+    markEdited();
     setActiveTab(props.length - 1);
     recalc();
     toast('Property added (duplicate) — set its address, then tweak the details');
@@ -3699,6 +4042,7 @@
       else if (state.inputTab > idx) state.inputTab -= 1;
     }
     saveDraft();
+    markEdited();
     setActiveTab(state.inputTab);
     recalc();
     toast(`${label} removed`);
@@ -3745,8 +4089,8 @@
     if (typeof state.viewProp === 'number' && state.viewProp >= props.length) state.viewProp = -1;
     const viewPpor = state.viewProp === 'ppor';
     const effective = viewPpor ? -1 : state.viewProp;
-    sel.innerHTML = '<option value="-1">Portfolio (all)</option>' +
-      (includePpor ? '<option value="ppor">PPOR (your home)</option>' : '') +
+    sel.innerHTML = '<option value="-1">All properties</option>' +
+      (includePpor ? '<option value="ppor">PPOR (client\'s home)</option>' : '') +
       props.map((p, i) =>
         `<option value="${i}" ${effective === i ? 'selected' : ''}>${escapeHtml(ipLabel(p, i))}</option>`).join('');
     sel.value = String(includePpor && viewPpor ? 'ppor' : effective);
@@ -3802,13 +4146,20 @@
       data: {
         labels,
         datasets: [
-          { label: 'Property value', data: rows.map((r) => r.propertyValue), borderColor: COLORS.pri, backgroundColor: COLORS.pri, tension: 0.15, pointRadius: 0 },
-          { label: 'Total debt', data: rows.map((r) => r.totalDebt), borderColor: COLORS.red, backgroundColor: COLORS.red, tension: 0.15, pointRadius: 0 },
-          { label: 'Net equity', data: rows.map((r) => r.netEquity), borderColor: COLORS.green, backgroundColor: COLORS.green, tension: 0.15, pointRadius: 0 },
+          { label: 'Property value', data: rows.map((r) => r.propertyValue), borderColor: COLORS.ink, backgroundColor: COLORS.ink, tension: 0.15, pointRadius: 0 },
+          { label: 'Total debt', data: rows.map((r) => r.totalDebt), borderColor: COLORS.bad, backgroundColor: COLORS.bad, tension: 0.15, pointRadius: 0 },
+          { label: 'Net equity', data: rows.map((r) => r.netEquity), borderColor: COLORS.good, backgroundColor: COLORS.good, tension: 0.15, pointRadius: 0 },
         ],
       },
       options: baseOpts(),
     });
+    const lastRow = rows[rows.length - 1];
+    chartAlt('chart-ov-equity',
+      rows.length
+        ? `Line chart of property value, loans and equity over ${rows.length} years. Year 1: value ${fmtMoney(rows[0].propertyValue)}, loans ${fmtMoney(rows[0].totalDebt)}, equity ${signed(rows[0].netEquity)}. Year ${rows.length}: value ${fmtMoney(lastRow.propertyValue)}, loans ${fmtMoney(lastRow.totalDebt)}, equity ${signed(lastRow.netEquity)}.`
+        : 'No purchased properties to project yet.',
+      ['Year', 'Property value', 'Loans', 'Equity'],
+      rows.map((r) => ['Year ' + r.year + ' (' + r.calendarYear + ')', fmtMoney(r.propertyValue), fmtMoney(r.totalDebt), signed(r.netEquity)]));
     // Decision-useful annual cash contribution: positive means cash required,
     // negative means an after-tax surplus. This also makes the IO -> P&I step-up visible.
     drawChart('chart-ov-cash', {
@@ -3818,7 +4169,7 @@
         datasets: [{
           label: 'Cash required (+) / surplus (−)',
           data: rows.map((r) => -r.afterTaxCashFlow),
-          backgroundColor: rows.map((r) => r.afterTaxCashFlow < 0 ? COLORS.amber : COLORS.green),
+          backgroundColor: rows.map((r) => r.afterTaxCashFlow < 0 ? COLORS.amber : COLORS.good),
           borderRadius: 5,
           maxBarThickness: 34,
         }],
@@ -3828,6 +4179,12 @@
         plugins: { ...baseOpts().plugins, tooltip: { callbacks: { label: (ctx) => ' ' + ctx.dataset.label + ': ' + signed(ctx.parsed.y) } } },
       },
     });
+    chartAlt('chart-ov-cash',
+      rows.length
+        ? `Bar chart of after-tax cash flow each year; a positive bar is cash to fund and a negative bar is a surplus. Year 1: ${signed(-rows[0].afterTaxCashFlow)}. Year ${rows.length}: ${signed(-rows[rows.length - 1].afterTaxCashFlow)}.`
+        : 'No purchased properties to project yet.',
+      ['Year', 'Cash required (+) or surplus (−)'],
+      rows.map((r) => ['Year ' + r.year + ' (' + r.calendarYear + ')', signed(-r.afterTaxCashFlow)]));
 
     // Sale waterfall-style breakdown: sale price less costs, tax and both loans.
     const exitView = viewData({ owned: true });
@@ -3854,7 +4211,7 @@
             datasets: [{
               label: 'Purchase value',
               data: allocationProps.map((p) => p.value),
-              backgroundColor: ['#2874d0', '#0f9b8e', '#805ad5', '#e5a12b', '#df6672', '#3b9b72'],
+              backgroundColor: [COLORS.ink, COLORS.good, COLORS.amber, COLORS.slate, COLORS.sand, COLORS.bad],
               borderColor: cssVar('--card') || '#ffffff',
               borderWidth: 3,
               hoverOffset: 8,
@@ -3874,6 +4231,14 @@
         charts['chart-ov-allocation'].destroy();
         delete charts['chart-ov-allocation'];
       }
+      const allocTotal = allocationProps.reduce((s, p) => s + p.value, 0);
+      const allocShare = (v) => (allocTotal ? Math.round(v / allocTotal * 100) + '%' : '—');
+      chartAlt('chart-ov-allocation',
+        allocationProps.length
+          ? 'Share of entered property value: ' + allocationProps.map((p) => p.label + ' ' + fmtMoney(p.value) + ' (' + allocShare(p.value) + ')').join('; ') + '.'
+          : 'No property value entered yet.',
+        ['Property', 'Entered value', 'Share'],
+        allocationProps.map((p) => [p.label, fmtMoney(p.value), allocShare(p.value)]));
     }
     drawChart('chart-ov-cum', {
       type: 'bar',
@@ -3882,7 +4247,7 @@
         datasets: [{
           label: 'Estimated amount',
           data: exitValues,
-          backgroundColor: exitValues.map((v, i) => i === 0 ? COLORS.pri : i === 5 ? COLORS.green : COLORS.red),
+          backgroundColor: exitValues.map((v, i) => i === 0 ? COLORS.ink : i === 5 ? COLORS.good : COLORS.bad),
           borderRadius: 5,
         }],
       },
@@ -3896,6 +4261,12 @@
         },
       },
     });
+    chartAlt('chart-ov-cum',
+      exitValues.length
+        ? 'Estimated sale proceeds at exit: ' + exitLabels.map((l, i) => l + ' ' + signed(exitValues[i])).join('; ') + '.'
+        : 'No purchased property to sell yet.',
+      ['Line', 'Amount'],
+      exitLabels.map((l, i) => [l, signed(exitValues[i])]));
     renderGrowthScenarios();
   }
 
@@ -3976,7 +4347,7 @@
     const deductShare = state.result.inputs.equityLoanPurposePercent;
 
     $('#cf-subtitle').textContent =
-      `Your home — owner-occupied, no rent. Top-up interest is deductible only for the investment share (${fmtPct(deductShare, 0)}); that refund already shows in the portfolio view.`;
+      `Client's home — owner-occupied, no rent. Top-up interest is deductible only for the investment share (${fmtPct(deductShare, 0)}); that refund already shows in the portfolio view.`;
 
     const line = (label, annual, bold) =>
       `<tr ${bold ? 'style="font-weight:600"' : ''}><td>${label}</td><td>${fmtMoney(annual)}</td><td>${fmtMoney(annual / 52)}</td></tr>`;
@@ -4008,13 +4379,13 @@
       data: {
         labels,
         datasets: [
-          ds('Council rates', 'councilRates', COLORS.teal),
-          ds('Water rates', 'waterRates', COLORS.purple),
+          ds('Council rates', 'councilRates', COLORS.slate),
+          ds('Water rates', 'waterRates', COLORS.sand),
           ds('Insurance', 'insurance', COLORS.amber),
-          ds('Maintenance', 'maintenance', COLORS.pri),
+          ds('Maintenance', 'maintenance', COLORS.ink),
         ],
       },
-      options: Object.assign(baseOpts(), { scales: { x: { stacked: true, ticks: { font: { size: 11 } } }, y: { stacked: true, ticks: { font: { size: 11 }, callback: (v) => fmtMoney(v) } } } }),
+      options: Object.assign(baseOpts(), { scales: { x: { stacked: true, ticks: { font: { size: 13 } } }, y: { stacked: true, ticks: { font: { size: 13 }, callback: (v) => fmtMoney(v) } } } }),
     });
 
     drawChart('chart-cf-cash', {
@@ -4022,8 +4393,8 @@
       data: {
         labels,
         datasets: [
-          { label: 'Loan interest', data: rows.map((r) => r.pporLoanInterest + r.equityLoanInterest), backgroundColor: COLORS.red },
-          { label: 'Loan principal', data: rows.map((r) => r.pporLoanPrincipalRepayment + r.equityLoanPrincipalRepayment), backgroundColor: COLORS.pri },
+          { label: 'Loan interest', data: rows.map((r) => r.pporLoanInterest + r.equityLoanInterest), backgroundColor: COLORS.bad },
+          { label: 'Loan principal', data: rows.map((r) => r.pporLoanPrincipalRepayment + r.equityLoanPrincipalRepayment), backgroundColor: COLORS.ink },
         ],
       },
       options: baseOpts(),
@@ -4092,15 +4463,15 @@
       data: {
         labels,
         datasets: [
-          ds('Management', 'managementFees', COLORS.pri),
+          ds('Management', 'managementFees', COLORS.ink),
           ds('Maintenance', 'maintenance', COLORS.amber),
-          ds('Rates & water', 'councilRates', COLORS.teal),
-          ds('Insurance', 'insurance', COLORS.purple),
-          ds('Body corporate', 'bodyCorporate', COLORS.pink),
-          ds('Land tax', 'landTax', COLORS.red),
+          ds('Rates & water', 'councilRates', COLORS.slate),
+          ds('Insurance', 'insurance', COLORS.sand),
+          ds('Body corporate', 'bodyCorporate', COLORS.good),
+          ds('Land tax', 'landTax', COLORS.bad),
         ],
       },
-      options: Object.assign(baseOpts(), { scales: { x: { stacked: true, ticks: { font: { size: 11 } } }, y: { stacked: true, ticks: { font: { size: 11 }, callback: (v) => fmtMoney(v) } } } }),
+      options: Object.assign(baseOpts(), { scales: { x: { stacked: true, ticks: { font: { size: 13 } } }, y: { stacked: true, ticks: { font: { size: 13 }, callback: (v) => fmtMoney(v) } } } }),
     });
 
     drawChart('chart-cf-cash', {
@@ -4109,7 +4480,7 @@
         labels,
         datasets: [
           { label: 'Pre-tax', data: rows.map((r) => r.preTaxCashFlow), backgroundColor: COLORS.amber },
-          { label: 'After-tax', data: rows.map((r) => r.afterTaxCashFlow), backgroundColor: COLORS.pri },
+          { label: 'After-tax', data: rows.map((r) => r.afterTaxCashFlow), backgroundColor: COLORS.ink },
         ],
       },
       options: baseOpts(),
@@ -4167,9 +4538,9 @@
       data: {
         labels,
         datasets: [
-          { label: 'Property value', data: rows.map((r) => r.propertyValue), borderColor: COLORS.pri, tension: 0.15, pointRadius: 0 },
-          { label: 'Total debt', data: rows.map((r) => r.totalDebt), borderColor: COLORS.red, tension: 0.15, pointRadius: 0 },
-          { label: 'Net equity', data: rows.map((r) => r.netEquity), borderColor: COLORS.green, tension: 0.15, pointRadius: 0 },
+          { label: 'Property value', data: rows.map((r) => r.propertyValue), borderColor: COLORS.ink, tension: 0.15, pointRadius: 0 },
+          { label: 'Total debt', data: rows.map((r) => r.totalDebt), borderColor: COLORS.bad, tension: 0.15, pointRadius: 0 },
+          { label: 'Net equity', data: rows.map((r) => r.netEquity), borderColor: COLORS.good, tension: 0.15, pointRadius: 0 },
         ],
       },
       options: baseOpts(),
@@ -4179,9 +4550,9 @@
       data: {
         labels,
         datasets: [
-          { label: 'Gross rent', data: rows.map((r) => r.grossRent), borderColor: COLORS.green, tension: 0.15, pointRadius: 0 },
+          { label: 'Gross rent', data: rows.map((r) => r.grossRent), borderColor: COLORS.good, tension: 0.15, pointRadius: 0 },
           { label: 'Operating expenses', data: rows.map((r) => r.operatingExpenses), borderColor: COLORS.amber, tension: 0.15, pointRadius: 0 },
-          { label: 'Interest (both loans)', data: rows.map((r) => r.ipInterest + r.equityLoanInterest), borderColor: COLORS.red, tension: 0.15, pointRadius: 0 },
+          { label: 'Interest (both loans)', data: rows.map((r) => r.ipInterest + r.equityLoanInterest), borderColor: COLORS.bad, tension: 0.15, pointRadius: 0 },
         ],
       },
       options: baseOpts(),
@@ -4259,7 +4630,7 @@
           label: 'Estimated amount',
           data: [x.salePrice, -x.sellingCosts, -x.capitalGainsTax,
             -x.ipLoanBalanceAtSale, -x.equityLoanBalanceAtSale, x.netSaleProceeds],
-          backgroundColor: [COLORS.pri, COLORS.red, COLORS.amber, COLORS.red, COLORS.red, COLORS.green],
+          backgroundColor: [COLORS.ink, COLORS.bad, COLORS.amber, COLORS.bad, COLORS.bad, COLORS.good],
           borderRadius: 6,
         }],
       },
@@ -4306,7 +4677,7 @@
         datasets: [{
           label: 'Max additional borrowing',
           data: sens.map((s) => s.maxNewLoan),
-          borderColor: COLORS.pri, backgroundColor: 'rgba(37,99,235,0.1)',
+          borderColor: COLORS.ink, backgroundColor: cssVar('--chart-grid') || 'rgba(43, 39, 36, 0.08)',
           tension: 0.15, fill: true, pointRadius: 3,
         }],
       },
@@ -4440,9 +4811,10 @@
         .map(([metric, pts]) => {
           const first = pts[0].value, last = pts[pts.length - 1].value;
           const delta = last - first;
-          const arrow = delta > 0 ? '▲' : delta < 0 ? '▼' : '·';
+          const mark = (path, word) => `<svg class="trend-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg><span class="sr-only">${word} </span>`;
+          const arrow = delta > 0 ? mark('<path d="M5 15l7-7 7 7"/>', 'up') : delta < 0 ? mark('<path d="M5 9l7 7 7-7"/>', 'down') : mark('<circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/>', 'flat');
           return `<tr><td>${escapeHtml(metric)}</td><td>${fmtMoney(first)}</td>` +
-                 `<td>${fmtMoney(last)}</td><td>${arrow} ${fmtMoney(Math.abs(delta))}</td></tr>`;
+                 `<td>${fmtMoney(last)}</td><td class="trend-change">${arrow}${fmtMoney(Math.abs(delta))}</td></tr>`;
         }).join('');
       trend.innerHTML = rows
         ? `<h2>Trend <span class="unit">daily snapshots</span></h2>
@@ -4530,7 +4902,7 @@
           <td>${d.perM2 ? fmtMoney(d.perM2) : '—'}</td>
           <td>${d.impliedGrossYield ? fmtPct(d.impliedGrossYield) : '—'}</td>
           <td>${d.priceRatio ? (d.priceRatio >= 1 ? '+' : '') + fmtPct(d.priceRatio - 1) : '—'}</td>
-          <td><button data-del-comp="${c.id}" class="danger">×</button></td>
+          <td><button data-del-comp="${c.id}" class="danger" title="Remove" aria-label="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></td>
         </tr>`;
       }).join('')}
       </tbody>`;
@@ -4576,7 +4948,7 @@
         <td>${escapeHtml(r.checkedAt || '')}</td>
         <td class="scenario-row">
           <button data-save-rate="${r.id}">Save</button>
-          <button data-del-rate="${r.id}" class="danger">×</button>
+          <button data-del-rate="${r.id}" class="danger" title="Remove" aria-label="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </td>
       </tr>`).join('')}
       </tbody>`;
@@ -4600,7 +4972,7 @@
         <td><input type="number" step="1" data-sub-growth="${s.id}" value="${s.growth5yrPct != null ? s.growth5yrPct : ''}"></td>
         <td class="scenario-row">
           <button data-save-sub="${s.id}">Save</button>
-          <button data-del-sub="${s.id}" class="danger">×</button>
+          <button data-del-sub="${s.id}" class="danger" title="Remove" aria-label="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </td>
       </tr>`).join('')}
       </tbody>`;
@@ -5407,10 +5779,19 @@
   }
 
   async function loadScenario(sid) {
+    state.loadingScenario = true;
+    try { return await loadScenarioInner(sid); } finally { state.loadingScenario = false; renderSaveState(); }
+  }
+
+  async function loadScenarioInner(sid) {
+    state.savedInputs = null;
     const s = await api('/api/scenarios/' + sid);
     state.inputs = E.normalizeInputs(s.inputs);
     state.scenarioId = s.id;
+    state.savedAt = s.updated_at ? Date.parse(s.updated_at) : Date.now();
+    renderSaveState();
     $('#scenario-name').value = s.name;
+    applyDealMeta(s);
     // setActiveTab rebuilds the property tab strip (syncForm alone doesn't),
     // so a loaded scenario with a different property count shows all its tabs.
     setActiveTab(Number.isInteger(state.inputTab)
@@ -5420,6 +5801,7 @@
     await loadComps();
     await refreshScenarioList();
     await refreshPropertyLocations();
+    state.savedInputs = JSON.stringify(state.inputs);
     toast(`Loaded "${s.name}"`);
     return s;
   }
@@ -5504,12 +5886,17 @@
   });
 
   function renderWorkspace() {
+    renderClientOptions();
     renderWorkspaceForms();
     renderWorkspaceTables();
   }
 
   // Selects and the tick-list live here — a re-render resets user choices,
   // so the auto-refresh poll must never touch this part.
+  // A share started from the Clients page lands here with the deal and the
+  // client already chosen; applied once, after the form options render.
+  let wsPreset = null;
+
   function renderWorkspaceForms() {
     const { clients } = wsCache;
     const scenarios = state.scenarioList || [];
@@ -5521,6 +5908,11 @@
       : '<option value="">— add a client first —</option>';
     $('#ws-client').innerHTML = clientOpts;
     $('#ws-pf-client').innerHTML = clientOpts;
+    if (wsPreset) {
+      $('#ws-scenario').value = String(wsPreset.scenarioId);
+      $('#ws-client').value = wsPreset.email;
+      wsPreset = null;
+    }
 
     $('#ws-pf-items').innerHTML = scenarios.length
       ? scenarios.map((s) => `
@@ -5534,19 +5926,7 @@
   }
 
   function renderWorkspaceTables() {
-    const { clients, presentations, portfolios } = wsCache;
-
-    $('#ws-clients').innerHTML = `
-      <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Proposals</th><th>Status</th></tr></thead><tbody>
-      ${clients.map((c) => `
-        <tr>
-          <td>${escapeHtml(c.name)}</td>
-          <td>${escapeHtml(c.email)}</td>
-          <td>${escapeHtml(c.phone || '—')}</td>
-          <td>${c.presentations}</td>
-          <td>${c.status}</td>
-        </tr>`).join('') || '<tr><td colspan="5">No clients yet — add one above.</td></tr>'}
-      </tbody>`;
+    const { presentations, portfolios } = wsCache;
 
     $('#ws-presentations').innerHTML = `
       <thead><tr><th>Title</th><th>Client</th><th>Status</th><th>Last activity</th><th>Comments</th><th></th></tr></thead><tbody>
@@ -5588,6 +5968,320 @@
         </tr>`).join('') || '<tr><td colspan="8">No portfolios yet — tick a few properties above to share them as one link.</td></tr>'}
       </tbody>`;
   }
+
+  // ------------------------------------------------------------------
+  // Clients page — the list on the left, the selected client's deals,
+  // proposals and activity on the right (one GET /api/clients/<id>).
+  // ------------------------------------------------------------------
+
+  const CL_SELECTED_KEY = 'pa_client_selected';
+  const clCache = { selected: null, detail: null, search: '', newLink: null };
+  try { clCache.selected = Number(localStorage.getItem(CL_SELECTED_KEY)) || null; } catch (e) { /* ignore */ }
+
+  const CL_KINDS = {
+    viewed: ['Opened', 'muted'], comment: ['Question / comment', 'warn'],
+    approved: ['Approved', 'good'], changes_requested: ['Changes requested', 'warn'],
+    adjusted: ['Saved their numbers', 'muted'], shared: ['Link shared', 'muted'],
+    rotated: ['New link', 'muted'], revoked: ['Revoked', 'muted'], emailed: ['Emailed', 'muted'],
+  };
+
+  function clientDealsCount(id) {
+    return (state.scenarioList || []).filter((s) => s.clientId === id).length;
+  }
+
+  function renderClientList() {
+    const list = $('#cl-list');
+    if (!list) return;
+    const q = clCache.search.trim().toLowerCase();
+    const all = wsCache.clients || [];
+    const clients = all.filter((c) => !q || [c.name, c.email, c.phone].join(' ').toLowerCase().includes(q));
+    if (!clients.length) {
+      list.innerHTML = `<li class="cl-empty">${all.length ? 'No clients match.' : 'No clients yet — add one above.'}</li>`;
+      return;
+    }
+    list.innerHTML = clients.map((c) => {
+      const n = clientDealsCount(c.id);
+      return `
+      <li class="${c.status === 'archived' ? 'archived' : ''} ${c.id === clCache.selected ? 'active' : ''}">
+        <button type="button" role="option" aria-selected="${c.id === clCache.selected}" data-cl-pick="${c.id}">
+          <span class="cl-name">${escapeHtml(c.name)}</span>
+          <span class="cl-sub">${escapeHtml(c.email)} · ${n} deal${n === 1 ? '' : 's'} · ${c.presentations} proposal${c.presentations === 1 ? '' : 's'}</span>
+        </button>
+      </li>`;
+    }).join('');
+  }
+
+  // Pick something sensible when nothing (or a vanished client) is selected:
+  // the first active client, else the first one.
+  function ensureClientSelection() {
+    const all = wsCache.clients || [];
+    if (clCache.selected && all.some((c) => c.id === clCache.selected)) return;
+    const first = all.find((c) => c.status !== 'archived') || all[0];
+    clCache.selected = first ? first.id : null;
+    clCache.newLink = null;
+  }
+
+  async function refreshClients() {
+    await fetchWorkspaceData(true);
+    ensureClientSelection();
+    renderClientList();
+    await loadClientDetail();
+  }
+
+  async function loadClientDetail() {
+    const host = $('#cl-detail');
+    if (!host) return;
+    const before = clCache.selected;
+    ensureClientSelection();
+    if (clCache.selected !== before) renderClientList();
+    if (!clCache.selected) {
+      clCache.detail = null;
+      host.innerHTML = '<div class="cl-empty">Add your first client on the left — their deals, proposals and activity will show here.</div>';
+      return;
+    }
+    try { localStorage.setItem(CL_SELECTED_KEY, String(clCache.selected)); } catch (e) { /* ignore */ }
+    try {
+      clCache.detail = await api('/api/clients/' + clCache.selected);
+    } catch (err) {
+      clCache.detail = null;
+      host.innerHTML = `<div class="cl-empty">Could not load this client: ${escapeHtml(err.message)}</div>`;
+      return;
+    }
+    renderClientDetail();
+  }
+
+  function clActivityHtml(activity) {
+    if (!activity.length) return '<p class="cl-meta">No activity yet.</p>';
+    return `<ul class="cl-activity">${activity.map((a) => {
+      const kind = CL_KINDS[a.type] || [a.type, 'muted'];
+      const when = fmtStamp(a.at);
+      return `<li><time>${escapeHtml(when)}</time><div><span class="cl-badge ${kind[1]}">${escapeHtml(kind[0])}</span>
+        ${escapeHtml(a.title || '')}${a.body ? ` — <span class="cl-comment">${escapeHtml(a.body)}</span>` : ''}
+        <div class="cl-meta">${escapeHtml(a.who || '')}</div></div></li>`;
+    }).join('')}</ul>`;
+  }
+
+  function renderClientDetail() {
+    const host = $('#cl-detail'), d = clCache.detail;
+    if (!host || !d) return;
+    const c = d.client;
+    const archived = c.status === 'archived';
+    const pool = (state.scenarioList || []).filter((s) => !s.clientId);
+    const pfs = (wsCache.portfolios || []).filter((p) => p.clientId === c.id);
+    const stageLabel = Object.fromEntries(DASH_STAGES);
+    // A refresh that lands while the form is open (the 20s poll checks before
+    // its awaits, so Edit can be clicked mid-flight) keeps it open with the
+    // typed values intact.
+    const open = $('#cl-edit-form') && !$('#cl-edit-form').classList.contains('hidden');
+    const v = (typed, saved) => escapeHtml(open ? typed.value : saved);
+    const typedName = $('#cl-edit-name'), typedPhone = $('#cl-edit-phone'), typedNotes = $('#cl-edit-notes');
+    host.innerHTML = `
+      <div class="section">
+        <div class="cl-head">
+          <div>
+            <h2>${escapeHtml(c.name)} ${archived ? '<span class="cl-badge muted">Archived</span>' : ''}</h2>
+            <div class="cl-meta">${escapeHtml(c.email)}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}${c.notes ? ' · ' + escapeHtml(c.notes) : ''}</div>
+          </div>
+          <div class="cl-actions">
+            <button type="button" class="secondary" id="cl-add-deal">+ Add property</button>
+            <select id="cl-tag" aria-label="Tag an existing deal for this client" ${pool.length ? '' : 'disabled'}>
+              <option value="">Tag a deal from the pool…</option>
+              ${pool.map((s) => `<option value="${s.id}">${escapeHtml(s.address || s.name)}</option>`).join('')}
+            </select>
+            <button type="button" id="cl-edit">Edit</button>
+            <button type="button" id="cl-archive">${archived ? 'Restore' : 'Archive'}</button>
+          </div>
+        </div>
+        <div class="grid-form ${open ? '' : 'hidden'}" id="cl-edit-form">
+          <div class="field"><label>Name</label><input type="text" id="cl-edit-name" maxlength="80" value="${v(typedName, c.name)}"></div>
+          <div class="field"><label>Phone</label><input type="text" id="cl-edit-phone" maxlength="40" value="${v(typedPhone, c.phone || '')}"></div>
+          <div class="field"><label>Notes <span class="unit">private to you</span></label><input type="text" id="cl-edit-notes" maxlength="2000" value="${v(typedNotes, c.notes || '')}"></div>
+          <div class="field"><label>&nbsp;</label><button type="button" id="cl-edit-save" class="primary">Save client</button></div>
+        </div>
+        ${clCache.newLink ? `<div class="portal-actions" id="cl-new-link">
+          <input type="text" id="cl-link" readonly aria-label="New share link" value="${escapeHtml(clCache.newLink)}">
+          <button type="button" id="cl-copy">Copy link</button>
+        </div>` : ''}
+      </div>
+
+      <div class="section">
+        <h2>Deals <span class="unit">${d.deals.length}</span></h2>
+        <div class="table-wrap"><table id="cl-deals"><thead><tr><th>Property</th><th>Stage</th><th>Source <span class="unit">private</span></th><th>Updated</th><th></th></tr></thead><tbody>
+          ${d.deals.map((s) => `
+            <tr>
+              <td>${escapeHtml(s.address || s.name)}${s.price ? `<div class="cl-meta">${fmtMoney(s.price)}</div>` : ''}</td>
+              <td><span class="status-chip ${escapeHtml(s.ownershipStatus)}">${escapeHtml(stageLabel[s.ownershipStatus] || 'Considering')}</span></td>
+              <td class="cl-src-cell">${s.sourceNotes ? `<span class="cl-src">${dashIcon('lock')}${escapeHtml(s.sourceNotes)}</span>` : '<span class="cl-meta">—</span>'}</td>
+              <td>${escapeHtml(fmtWhen(s.updatedAt))}</td>
+              <td class="scenario-row">
+                <button type="button" data-cl-open="${s.id}">Open</button>
+                <button type="button" data-cl-share="${s.id}">Share</button>
+              </td>
+            </tr>`).join('') || '<tr><td colspan="5">No deals for this client yet — add a property or tag one from the pool.</td></tr>'}
+        </tbody></table></div>
+      </div>
+
+      <div class="section">
+        <h2>Proposals <span class="unit">${d.presentations.length}</span></h2>
+        <div class="table-wrap"><table id="cl-props"><thead><tr><th>Proposal</th><th>Status</th><th>Last activity</th><th>Client</th><th></th></tr></thead><tbody>
+          ${d.presentations.map((p) => `
+            <tr>
+              <td>${escapeHtml(p.title)}${p.portfolioId ? '<div class="cl-meta">In a portfolio</div>' : ''}</td>
+              <td>${escapeHtml(p.status)}</td>
+              <td>${escapeHtml(fmtWhen(p.lastActivity || p.updatedAt))}</td>
+              <td>${[
+                (p.events || []).some((e) => e.type === 'approved') ? '<span class="cl-badge good">approved</span>' : '',
+                (p.events || []).some((e) => e.type === 'changes_requested') ? '<span class="cl-badge warn">changes requested</span>' : '',
+                p.commentCount ? `<span class="cl-badge warn">${p.commentCount} question${p.commentCount === 1 ? '' : 's'}</span>` : '',
+                p.clientAdjustedAt ? '<span class="cl-badge muted">own numbers saved</span>' : '',
+              ].filter(Boolean).join(' ') || '<span class="cl-meta">—</span>'}</td>
+              <td class="scenario-row">
+                <button type="button" data-cl-report="${p.scenarioId || ''}" ${p.scenarioId ? '' : 'disabled'}>Report</button>
+                ${p.portfolioId ? '' : `<button type="button" data-cl-rotate="${p.id}" ${p.status !== 'active' ? 'disabled' : ''}>New link</button>
+                <button type="button" class="danger" data-cl-revoke="${p.id}" ${p.status !== 'active' ? 'disabled' : ''}>Revoke</button>`}
+              </td>
+            </tr>`).join('') || '<tr><td colspan="5">Nothing shared with this client yet — open a deal and press Share.</td></tr>'}
+        </tbody></table></div>
+      </div>
+
+      ${pfs.length ? `<div class="section">
+        <h2>Portfolios</h2>
+        <div class="table-wrap"><table id="cl-pfs"><thead><tr><th>Portfolio</th><th>Properties</th><th>Decisions</th><th>Status</th></tr></thead><tbody>
+          ${pfs.map((p) => `<tr><td>${escapeHtml(p.title || 'Untitled portfolio')}</td><td>${p.itemCount}</td><td>${p.approvedCount} approved · ${p.changesCount} changes · ${p.pendingCount} open</td><td>${escapeHtml(p.status)}</td></tr>`).join('')}
+        </tbody></table></div>
+      </div>` : ''}
+
+      <div class="section">
+        <h2>Activity</h2>
+        ${clActivityHtml(d.activity)}
+      </div>`;
+  }
+
+  // The 20s poll refreshes the detail in place; it leaves an open edit form
+  // alone so mid-entry text is never wiped.
+  let clPollSerial = '';
+  setInterval(async () => {
+    if (!state.currentUser || !document.querySelector('#section-clients.active') || document.visibilityState !== 'visible') return;
+    const edit = $('#cl-edit-form');
+    if (edit && !edit.classList.contains('hidden')) return;
+    try {
+      const serial = await fetchWorkspaceData(true);
+      if (serial !== clPollSerial) { clPollSerial = serial; renderClientList(); }
+      await loadClientDetail();
+    } catch (e) { /* poll is best-effort */ }
+  }, 20000);
+
+  $('#cl-add').addEventListener('click', async () => {
+    try {
+      const d = await api('/api/clients', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: $('#cl-add-email').value.trim(),
+          name: $('#cl-add-name').value.trim(),
+          phone: $('#cl-add-phone').value.trim(),
+        }),
+      });
+      $('#cl-add-email').value = ''; $('#cl-add-name').value = ''; $('#cl-add-phone').value = '';
+      clCache.selected = d.id;
+      await refreshClients();
+      renderClientOptions();
+      toast('Client added');
+    } catch (err) { toast('Error: ' + err.message); }
+  });
+
+  $('#cl-search').addEventListener('input', () => { clCache.search = $('#cl-search').value; renderClientList(); });
+
+  $('#cl-list').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-cl-pick]');
+    if (!b) return;
+    clCache.selected = Number(b.dataset.clPick);
+    clCache.newLink = null;
+    renderClientList();
+    loadClientDetail();
+  });
+
+  async function shareFromClients(sid) {
+    wsPreset = { scenarioId: sid, email: clCache.detail ? clCache.detail.client.email : '' };
+    $('#ws-new-link').classList.add('hidden');
+    goSection('workspace');
+    toast('Deal and client pre-filled — set the title and Create link');
+  }
+
+  $('#cl-detail').addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    const d = clCache.detail;
+    const sid = clCache.selected;
+    try {
+      if (btn.id === 'cl-edit') { $('#cl-edit-form').classList.toggle('hidden'); return; }
+      if (btn.id === 'cl-edit-save') {
+        await api('/api/clients/' + sid, {
+          method: 'PUT',
+          body: JSON.stringify({
+            name: $('#cl-edit-name').value.trim(),
+            phone: $('#cl-edit-phone').value.trim(),
+            notes: $('#cl-edit-notes').value.trim(),
+          }),
+        });
+        toast('Client saved');
+        await refreshClients();
+        renderClientOptions();
+        return;
+      }
+      if (btn.id === 'cl-archive') {
+        const toArchive = d && d.client.status !== 'archived';
+        await api('/api/clients/' + sid, { method: 'PUT', body: JSON.stringify({ status: toArchive ? 'archived' : 'active' }) });
+        toast(toArchive ? 'Client archived' : 'Client restored');
+        await refreshClients();
+        return;
+      }
+      if (btn.id === 'cl-add-deal') {
+        $('#scenario-client').value = String(sid);
+        renderSaveState();
+        const a = document.querySelector('#nav a[data-target="inputs"]');
+        if (a) a.click();
+        const ip = $('#address-input');
+        if (ip) setTimeout(() => ip.focus(), 250);
+        return;
+      }
+      if (btn.dataset.clOpen) { await loadScenario(Number(btn.dataset.clOpen)); goSection('inputs'); return; }
+      if (btn.dataset.clShare) { await shareFromClients(Number(btn.dataset.clShare)); return; }
+      if (btn.dataset.clReport) { openReportDialog(btn.dataset.clReport); return; }
+      if (btn.dataset.clRotate) {
+        if (!confirm('Generate a new link? The old one stops working.')) return;
+        const r = await api(`/api/presentations/${btn.dataset.clRotate}/rotate`, { method: 'POST', body: '{}' });
+        clCache.newLink = location.origin + '/p/' + r.shareToken;
+        if (navigator.clipboard) navigator.clipboard.writeText(clCache.newLink).catch(() => {});
+        toast('New link generated and copied');
+        await loadClientDetail();
+        return;
+      }
+      if (btn.dataset.clRevoke) {
+        if (!confirm('Revoke this share link? The client loses access immediately.')) return;
+        await api(`/api/presentations/${btn.dataset.clRevoke}/revoke`, { method: 'POST', body: '{}' });
+        toast('Link revoked');
+        await loadClientDetail();
+        return;
+      }
+      if (btn.id === 'cl-copy') {
+        if (navigator.clipboard) navigator.clipboard.writeText($('#cl-link').value).catch(() => {});
+        toast('Copied');
+      }
+    } catch (err) { toast('Error: ' + err.message); }
+  });
+
+  $('#cl-detail').addEventListener('change', async (ev) => {
+    if (ev.target.id !== 'cl-tag' || !ev.target.value) return;
+    try {
+      await api('/api/scenarios/' + Number(ev.target.value) + '/client', {
+        method: 'PATCH', body: JSON.stringify({ clientId: clCache.selected }),
+      });
+      toast('Deal added to ' + (clCache.detail ? clCache.detail.client.name : 'client'));
+      await refreshScenarioList().catch(() => {});
+      await loadClientDetail();
+      loadDashboard();
+    } catch (err) { toast('Error: ' + err.message); }
+  });
 
   // While a BA sits in the workspace, client activity (comments, approvals,
   // opens) shows up on its own — no reload. Tables only: re-rendering the
@@ -5646,7 +6340,7 @@
     const box = $('#risk-list');
     if (!box) return;
     const { checks } = E.riskChecklist(state.inputs, currentSuburb());
-    const icon = { ok: '✓', warn: '⚠', unknown: '·' };
+    const icon = { ok: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', warn: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/></svg>', unknown: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.5v5M12 7.8v.1"/></svg>' };
     box.innerHTML = checks.map((c) => `
       <div class="risk-row risk-${c.status}">
         <span class="risk-icon">${icon[c.status] || '·'}</span>
@@ -5709,22 +6403,6 @@
       $('#ws-email-msg').textContent = d.sent
         ? `Sent to ${d.emailedTo}`
         : 'SMTP not configured on this server — link logged, copy it above instead';
-    } catch (err) { toast('Error: ' + err.message); }
-  });
-
-  $('#ws-add-client').addEventListener('click', async () => {
-    try {
-      await api('/api/clients', {
-        method: 'POST',
-        body: {
-          email: $('#ws-client-email').value.trim(),
-          name: $('#ws-client-name').value.trim(),
-          phone: $('#ws-client-phone').value.trim(),
-        },
-      });
-      $('#ws-client-email').value = ''; $('#ws-client-name').value = ''; $('#ws-client-phone').value = '';
-      await refreshWorkspace();
-      toast('Client added');
     } catch (err) { toast('Error: ' + err.message); }
   });
 
@@ -6192,7 +6870,7 @@
       data: {
         labels,
         datasets: [
-          { label: 'Actual rent', data: actualRent, backgroundColor: COLORS.pri, borderRadius: 4 },
+          { label: 'Actual rent', data: actualRent, backgroundColor: COLORS.ink, borderRadius: 4 },
           { label: 'Projected rent', data: projectedRent, backgroundColor: 'rgba(100,116,139,.5)', borderRadius: 4 },
         ],
       },
@@ -6403,7 +7081,7 @@
       '</tbody>';
 
     const names = data.map((d) => d.name);
-    const palette = [COLORS.pri, COLORS.amber, COLORS.teal];
+    const palette = [COLORS.ink, COLORS.amber, COLORS.slate];
     drawChart('chart-cmp-equity', {
       type: 'bar',
       data: {
@@ -6439,23 +7117,76 @@
   // Topbar actions
   // ------------------------------------------------------------------
 
+  // --- menus under the top bar: the scenario actions and the account ---
+  const closeMenus = (except) => $$('[data-popover]').forEach((b) => {
+    if (b === except) return;
+    b.setAttribute('aria-expanded', 'false');
+    const p = document.getElementById(b.dataset.popover);
+    if (p) p.classList.add('hidden');
+  });
+  $$('[data-popover]').forEach((b) => b.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const p = document.getElementById(b.dataset.popover);
+    const open = p.classList.contains('hidden');
+    closeMenus(b);
+    b.setAttribute('aria-expanded', String(open));
+    p.classList.toggle('hidden', !open);
+  }));
+  document.addEventListener('click', (ev) => { if (!ev.target.closest('.popover')) closeMenus(); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeMenus(); });
+  const dashCompare = $('#dash-compare');
+  if (dashCompare) dashCompare.addEventListener('click', () => { const c = $('#dash-scenarios'); if (c) c.click(); });
+
+  // The save state beside the scenario: draft, edited since the last save, or saved.
+  function renderSaveState() {
+    const el = $('#save-state');
+    if (!el) return;
+    const text = el.querySelector('.save-state-text');
+    let label = 'Draft';
+    let mode = 'draft';
+    if (state.scenarioId) {
+      const edited = inputsEdited();
+      mode = edited ? 'edited' : 'saved';
+      const mins = Math.max(0, Math.round((Date.now() - (state.savedAt || Date.now())) / 60000));
+      label = edited ? 'Edited'
+        : mins < 1 ? 'Saved'
+        : mins < 60 ? 'Saved ' + mins + ' min ago'
+        : mins < 1440 ? 'Saved ' + Math.round(mins / 60) + ' hr ago'
+        : 'Saved ' + Math.round(mins / 1440) + ' days ago';
+    }
+    if (text.textContent !== label) text.textContent = label;
+    el.dataset.state = mode;
+  }
+  setInterval(renderSaveState, 60000);
+
   $('#btn-save').addEventListener('click', async () => {
     const name = ($('#scenario-name').value || '').trim() || 'Untitled scenario';
+    const meta = { sourceNotes: $('#scenario-source').value.trim(), clientId: Number($('#scenario-client').value) || null };
     try {
       await drainLocates(); // a just-typed address must land its meta first
       if (state.scenarioId) {
-        await api('/api/scenarios/' + state.scenarioId, {
+        const d = await api('/api/scenarios/' + state.scenarioId, {
           method: 'PUT',
-          body: JSON.stringify({ name, inputs: state.inputs }),
+          body: JSON.stringify({ name, inputs: state.inputs, ...meta }),
         });
+        applyDealMeta(d);
+        state.savedInputs = JSON.stringify(state.inputs);
         toast('Scenario updated');
+        state.savedAt = Date.now();
+        renderSaveState();
+        closeMenus();
       } else {
         const s = await api('/api/scenarios', {
           method: 'POST',
-          body: JSON.stringify({ name, inputs: state.inputs }),
+          body: JSON.stringify({ name, inputs: state.inputs, ...meta }),
         });
         state.scenarioId = s.id;
+        applyDealMeta(s);
+        state.savedInputs = JSON.stringify(state.inputs);
         toast('Scenario saved');
+        state.savedAt = Date.now();
+        renderSaveState();
+        closeMenus();
       }
       saveDraft();
       await refreshScenarioList();
@@ -6472,12 +7203,21 @@
       await drainLocates();
       const s = await api('/api/scenarios', {
         method: 'POST',
-        body: JSON.stringify({ name, inputs: state.inputs }),
+        body: JSON.stringify({
+          name, inputs: state.inputs,
+          sourceNotes: $('#scenario-source').value.trim(),
+          clientId: Number($('#scenario-client').value) || null,
+        }),
       });
       state.scenarioId = s.id;
       $('#scenario-name').value = name;
+      applyDealMeta(s);
       saveDraft();
       await refreshScenarioList();
+      state.savedInputs = JSON.stringify(state.inputs);
+      state.savedAt = Date.now();
+      renderSaveState();
+      closeMenus();
       toast('Saved as new scenario');
     } catch (err) { toast('Save failed: ' + saveErrorText(err)); }
   });
@@ -6486,10 +7226,14 @@
     if (!confirm('Reset all inputs to defaults?')) return;
     state.inputs = E.normalizeInputs({});
     state.scenarioId = null;
+    state.savedInputs = null;
+    renderSaveState();
+    closeMenus();
     state.inputTab = 0;
     state.viewProp = -1;
     $('#scenario-name').value = state.inputs.scenarioName;
     $('#scenario-select').value = '';
+    applyDealMeta(null);
     syncForm();
     recalc();
     setActiveTab(0);
@@ -6507,6 +7251,7 @@
       state.inputTab = 0;
       state.viewProp = -1;
       $('#scenario-name').value = s.name;
+      applyDealMeta(s);
       syncForm();
       recalc();
       setActiveTab(0);
@@ -6599,6 +7344,8 @@
     state.currentUser = u;
     $('#user-chip').classList.toggle('hidden', !u);
     $('#user-avatar').classList.toggle('hidden', !u);
+    const menuBtn = $('#user-menu-btn');
+    if (menuBtn) menuBtn.classList.toggle('hidden', !u);
     $('#btn-logout').classList.toggle('hidden', !u);
     if (u) {
       $('#user-chip').textContent = u.displayName;
@@ -6606,7 +7353,6 @@
       const dashUser = $('#dash-user');
       if (dashUser) dashUser.textContent = u.displayName || u.email;
     }
-    $('#nav-workspace').classList.toggle('hidden', !(u && u.role === 'ba'));
     // Clients never see the analyzer — their home is the portal.
     if (u && u.role === 'client') {
       location.href = '/portal';
@@ -6656,17 +7402,20 @@
     state.inputTab = 0;
     $('#scenario-name').value = state.inputs.scenarioName;
     $('#scenario-select').value = '';
+    applyDealMeta(null);
     syncForm();
     recalc();
     setActiveTab(Number.isInteger(state.inputTab)
       && state.inputTab < state.inputs.properties.length ? state.inputTab : 0);
     await loadAreaData().catch(() => {});
+    await loadClientOptions().catch(() => {});
 
     if (draftSid) {
       try {
         const s = await api('/api/scenarios/' + draftSid);
         state.scenarioId = s.id;
         $('#scenario-name').value = s.name;
+        applyDealMeta(s);
         if (Date.parse(s.updatedAt || '') > draftAt) {
           // Another device saved newer edits — show the server copy.
           state.inputs = E.normalizeInputs(s.inputs);
@@ -6688,12 +7437,7 @@
       const resp = await fetch('/api/auth/' + endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email, password,
-          role: document.querySelector('#auth-ba') && $('#auth-ba').checked ? 'ba' : undefined,
-          goal: endpoint === 'register' ? ($('#auth-goal') || {}).value || undefined : undefined,
-          ownedCount: endpoint === 'register' ? ($('#auth-owned') || {}).value || undefined : undefined,
-        }),
+        body: JSON.stringify({ email, password }),
       });
       const body = await resp.json().catch(() => ({ ok: false, error: 'bad response' }));
       if (!body.ok) throw new Error(body.error || 'failed');
